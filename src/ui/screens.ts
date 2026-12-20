@@ -1,3 +1,4 @@
+import {tops,spr} from './parts.js'
 import {UPGRADES} from '../tuning'
 import {reasons} from '../jobs/generator'
 import {edge} from '../sim/events'
@@ -53,22 +54,26 @@ function planning(g:Game){
  if(page==='late')return card(clock(r.hour)+' · Stay on?',row('People this hour',Math.round(crowdAt(s.day,r.plan.district,r.hour)))+row('Gas left',Math.floor(r.gas)+'%')+row('Legs',Math.floor(r.legs))+wrap(main('e','One more hour')+btn('close','Close up')))
  if(page==='month'){const m=s.receipt!.month!
  return card(m.ok?'Month paid':'A short month',row('Goal',amount(m.due))+row('Earned',amount(m.earned))+row(m.ok?'Left over':'Short',amount(m.ok?m.spare:m.short))+row('Marks left',r.marks)+(r.over?main('end','Count the run'):wrap(main('next','Next month')+btn('workshop','Workshop'))))}
- if(page==='end')return card('Garam Tawa',money(r.earned,'head')+row('Months paid',r.stats.months)+row('Plates sold',r.stats.plates)+row('Perfect plates',r.stats.perfect)+row('Best streak','×'+r.stats.bestStreak)+body('Seed '+r.seed)+main('title','Title screen'))
+ if(page==='end')return card('Garam Tawa',money(r.earned,'head')+row('Months paid',r.stats.months)+row('Plates sold',r.stats.plates)+row('Perfect plates',r.stats.perfect)+row('Best streak','×'+r.stats.bestStreak)+body('Seed '+r.seed)+wrap(main('share','Save PNG')+btn('export','Export')+btn('title','Title screen')))
  return ''
 }
 export function screen(g:Game){
  const page=g.page,s=g.state
+ if(page==='credits')return card('Credits',body('Garam Tawa · Tanzir Rahman')+body('Streets, parks, water, rail and tram lines © OpenStreetMap contributors, under the Open Database Licence.')+'<a class="teal" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Map data and licence</a>'+body('Jersey 10 and Jersey 15 by Sarah Cadigan-Fried. Anek Bangla by Ek Type. SIL Open Font License.')+body('Pixelarticons by Gerrit Halfmann and Three.js · MIT')+body('Models, sprites and screens made for this game. Music and street sounds synthesised in the browser.')+body('The streets are real, but shortened, and small lanes are left out. The people, the stalls and the yellow line round are invented. Prices are game prices.')+main('return','Back'))
+ if(page==='settings'){
+ const choices={sound:'Street sound',music:'Music',stroll:'Evening stroll',clear:'Clear type',reduced:'Reduced motion'}
+ return card('Settings',wrap(Object.entries(choices).map(([k,v])=>pick('option:'+k,v+' · '+(g.opts[k as keyof typeof choices]?'On':'Off'),!!g.opts[k as keyof typeof choices])).join(''))+body('Evening stroll doubles patience and gives you more time to cook.')+rule+title(g.remap?'Press a new key · Esc cancels':'Change keys')+wrap(['w','a','s','d','shift',' ','e','1','2','3','f','q','t','c','x','m','v'].map(k=>{const key=Object.keys(g.opts.bindings).find(a=>g.opts.bindings[a]===k)??k;return pick('bind:'+k,key===' '?'Space':key.replace(/[^a-z0-9]/gi,'').toUpperCase(),g.remap===k)}).join(''))+wrap(main('return','Back')+btn('resetkeys','Reset keys')))}
  if(page==='title'){
  const last=g.saves.loadRun()
  return `<div class="titleSide col g20"><div class="must">${bangla(GAME.native,20,innerHeight<500?2:3)}</div>
  <h1>${logo(Math.min(innerHeight<500?5:8,Math.floor((innerWidth-64)/54)))}</h1>
  <div class="col g8">${last?main('resume','Resume · Day '+(last.run.day+1))+btn('new','New run','ink'):main('new','New run')}
- ${btn('past','Past runs','ink')+btn('chart','City chart','ink')}</div>
+ ${btn('past','Past runs','ink')+btn('chart','City chart','ink')+btn('settings','Settings','ink')+btn('credits','Credits','ink')}</div>
  ${!g.saves.persistent||g.failed?body('Storage unavailable. This game cannot save.','red'):''}
  <a class="mut" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">${GAME.credit}</a></div>`}
  if(page==='replace')return card('Start another run?',body('This replaces your current save.')+wrap(main('replace','Start')+btn('title','Back')))
- if(page==='past')return card('Past runs',(g.saves.runs().map((r,i)=>wrap(money(r.score)+body(r.days+' days')+btn('replay:'+i,'Replay this seed','ink'))).join('')||body('Finished runs will appear here.'))+btn('title','Back','ink'))
- if(page==='pause')return card('Paused',row('Day '+(s.run.day+1),'Tin '+s.run.money)+body('1 Roll · 2 Chowmein · 3 Pav bhaji')+body('Space to cook · F for flame · C for cha')+main('continue','Continue')+btn('round','Yellow line round · '+(g.roundEnabled?'On':'Off'),'ink')+wrap(btn('close','Count the tin')+btn('title','Save and quit')))
+ if(page==='past')return card('Past runs',(g.saves.runs().map((r,i)=>wrap(money(r.score)+body(r.days+' days')+btn('replay:'+i,'Replay this seed','ink'))).join('')||body('Finished runs will appear here.'))+body('Safari can clear local saves after seven days without a visit. Export to keep a copy. Imports add past runs only.')+body(g.importReport,'teal')+wrap(btn('export','Export')+btn('import','Import')+btn('title','Back','ink')))
+ if(page==='pause')return card('Paused',row('Day '+(s.run.day+1),'Tin '+s.run.money)+body('1 Roll · 2 Chowmein · 3 Pav bhaji')+body('Space to cook · F for flame · C for cha')+main('continue','Continue')+btn('round','Yellow line round · '+(g.roundEnabled?'On':'Off'),'ink')+wrap(btn('settings','Settings')+btn('close','Count the tin')+btn('title','Save and quit')))
  if(page==='receipt'){const {today:t,profit}=s.receipt!
  return card('Day '+s.run.day+' · Counting the tin',money(profit,'head')+row(t.plates+' plates sold',t.sales)+row('Tips',t.tips)+row('Spent',t.spent)+row('Thrown away',t.waste)+row('Burnt',t.burnt)+row('Left without buying',t.walked)+rule+(s.receipt!.month?main('month','Settle the month'):wrap(main('next','Next day')+btn('workshop','Workshop'))))}
  return planning(g)}
@@ -80,6 +85,9 @@ export function strip(g:Game){
  const extra=k.items.some(it=>it.onWok)?1:0
  k.items.forEach((it,i)=>{if(it.onWok)Object.assign(items[i],{w:1})})
  const pot=k.pot?[{id:'pot',s:'bhaji_pan',n:k.pot.plates,...(K.potState(k)==='catching'?{t:1.2,act:'Stir',state:'late'}:{})}]:[]
+ if(innerWidth<=960||innerHeight<540){
+ const start=put('Start','ink',[2,2],'left:12px;bottom:32px',dishes.map(d=>`<span data-dish="${d}" class="col" style="align-items:center">${spr('item_c_'+ICON[d],48,40)}${title(g.state.off.includes(d)?'—':portions(g.run,d))}</span>`).join(''),'row')
+ return start+put('Tawa','ink',[2,2],'left:184px;bottom:32px',tops([...items,...pot],k.places+extra,true),'row g2')+`<div class="abs row g4 phone-flame">${btn('f',k.flame,'ink')}</div>`}
  return tawa([...items,...pot],{shelf:k.ready.map(p=>ICON[p.dish]),out:dishes.map((d,i)=>portions(g.run,d)<1?i:-1),places:k.places+extra})
 }
 export function overlay(g:Game,v:View){

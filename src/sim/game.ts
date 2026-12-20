@@ -18,14 +18,17 @@ export const dishes:K.Dish[]=['roll','chow','bhaji']
 type Customer=Person&{regular?:string}&{spot:number,left:number,wait:number}
 function fresh(){return {dialog:'',speech:0,visited:[] as string[],fx:conditions(),hire:false,call:0,errand:0,cargo:{} as Record<string,number>,orderFirst:true,selection:0,chosen:0,from:'board',basket:{} as Record<string,number>,refill:false,price:0,off:[] as K.Dish[],warned:[] as K.Dish[],low:'roll' as K.Dish,ride:null as {points:{x:number,z:number}[],time:number,all:number,index:number}|null,setup:0,clock:0,k:K.newKitchen(),queue:[] as Customer[],line:[] as Person[],eaters:[] as {who:string,left:number}[],open:false,screen:'play',receipt:null as ReturnType<typeof act.close>|null}}
 type Session=ReturnType<typeof fresh>&{run:Run;day:Day;plans:Plan[]}
+const defaults={round:false,stroll:false,clear:false,reduced:false,sound:true,music:true,bindings:{} as Record<string,string>}
 export class Game extends Street{
- saves=makeSaves<Session,{round:boolean}>()
+ saves=makeSaves<Session,typeof defaults>()
+ opts={...defaults,reduced:window.matchMedia('(prefers-reduced-motion: reduce)').matches,...this.saves.settings()}
+ remap='';importReport=''
  roundEnabled=this.saves.settings().round??false;dark=false;rival=false;fog=false;change=false;
  newHome=8;newSeason='winter';who='vendor';revision=0
  active=false;page='title';state!:Session;count=0;notice='';popTime=0;failed=false;returnTo='title';replay?:Start
  get run(){return this.state.run as Shift}
  get k(){return this.state.k}
- get hands(){return this.run.legs<30?.7:1}
+ get hands(){return (this.run.legs<30?.7:1)*(this.opts.stroll?1.55:1)}
  get playing(){return this.page==='play'&&!this.count}
  constructor(w:World){super(w)
  this.arrive(T.homeId);this.toggle()
@@ -36,7 +39,7 @@ export class Game extends Street{
  if(!this.active||this.run.over)return null
  const c=this.cart,r=this.run;r.pose={x:c.x,z:c.z,yaw:c.yaw}
  if(this.open||this.vehicles.every(a=>dist(a,c)>6))r.safePose=r.pose
- this.state.open=this.open;this.state.screen=this.page==='pause'?'play':this.page
+ this.state.open=this.open;this.state.screen=['pause','settings','credits'].includes(this.page)?'play':this.page
  return this.state}
  save(){const s=this.snapshot();if(s)this.failed=!this.saves.saveRun(s)}
  go(page:string){this.page=page;this.save()}
@@ -138,7 +141,7 @@ export class Game extends Street{
  for(const e of K.tick(k,dt,this.hands)){
  if(e.item){act.burnt(r,e.item.dish);this.pop('Burnt')}else this.pop(e.what==='cold'?'Gone cold':'The pot dried')}
  if(s.orderFirst)this.fillOrder();for(let i=0;i<s.queue.length;i++){
- const o=s.queue[i];o.wait+=dt*(this.helper?.82:1)
+ const o=s.queue[i];o.wait+=dt*(this.helper?.82:1)*(this.opts.stroll?.5:1)
  if(this.change&&o.pays==='note'&&o.wait<weather.changeS)continue
  while(o.left&&canMake(r,o.dish)){
  const p=K.hand(k,o.dish);if(!p)break
@@ -154,7 +157,12 @@ export class Game extends Street{
  action(key:string){
  this.revision++
  const [cmd,arg,n]=key.split(':'),s=this.state
- if(key==='round'){this.roundEnabled=!this.roundEnabled;this.saves.saveSettings({...this.saves.settings(),round:this.roundEnabled});if(!this.roundEnabled)events(this,0);return}
+ if(key==='settings'||key==='credits'){this.returnTo=this.page;this.page=key;return}
+ if(key==='return'||key==='escape'&&['settings','credits'].includes(this.page)){this.remap='';this.page=this.returnTo;return}
+ if(cmd==='option'){const id=arg as 'sound'|'music'|'clear'|'reduced'|'stroll';this.opts[id]=!this.opts[id];this.saves.saveSettings(this.opts);return}
+ if(cmd==='bind'){this.remap=arg;return}
+ if(key==='resetkeys'){this.opts.bindings={};this.remap='';this.saves.saveSettings(this.opts);return}
+ if(key==='round'){this.roundEnabled=!this.roundEnabled;this.opts.round=this.roundEnabled;this.saves.saveSettings(this.opts);if(!this.roundEnabled)events(this,0);return}
  if(cmd==='send'){this.send(arg as K.Dish);return}
  if(key==='hire'){s.hire=!s.hire;return}
  if(key==='order'){s.orderFirst=!s.orderFirst;return}

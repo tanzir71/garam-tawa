@@ -40,3 +40,9 @@ Next up is workshop, regulars and district details.
 Added the workshop, visible fittings, eight griddle slots and a separate wok with upgrades. The six regulars visit home at their supplied hours. Good service advances each story. The chart shows reputation by district. Added line 25, landmarks, boats, animals and hand-pulled traffic. Seasons affect the market day, customers, fatigue and spoilage. Landmark positions, animals and match play are simplified. The build and opening the workshop from a shift passed.
 
 Next up is sound, accessibility, phone controls, share cards, offline play and detail levels.
+
+## 7 · Add sound, touch layouts, settings, offline play and share cards
+
+Checked Suno in the built-in browser. The account was out of credits for the month, so the four themes and all effects are original Web Audio synthesis with no external samples. Quiet gaps, changing melodies, cooking cues, settings, gamepad inputs, keyboard remapping, Evening stroll, accessible ready shapes, save backup, score PNG and credits are integrated. The service worker precaches the static subfolder in the background. Added three geometry levels for common objects. Some small phone panels scroll. Build and opening a shift and Settings passed.
+
+Next up is final milestone testing and fixes.

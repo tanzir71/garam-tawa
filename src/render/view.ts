@@ -1,3 +1,4 @@
+import {levels} from './detail'
 import {edge} from '../sim/events'
 import {hash} from '../world'
 import * as THREE from 'three'
@@ -14,6 +15,7 @@ export class View {
  scene=new THREE.Scene();cam=new THREE.OrthographicCamera(-1,1,1,-1,1,500)
  sun=new THREE.DirectionalLight();sky=new THREE.HemisphereLight()
  loader=new GLTFLoader();files:Record<string,string>={};loading=new Map<string,Promise<THREE.Group>>()
+ tiers=new Map<string,THREE.InstancedMesh[]>()
  batches=new Map<string,THREE.InstancedMesh>();items:Item[]=[];near:Item[]=[];lamps:number[][]=[]
  woman!:THREE.Group;cart!:THREE.Group;vendor!:THREE.Group;rails!:THREE.Mesh
  x=0;z=0;cx=Infinity;cz=Infinity;ox=0;oz=0;size=T.pushViewM;aspect=1
@@ -34,7 +36,7 @@ export class View {
  this.rails=terrain(this.scene,street.w);this.items=dress(street.w)
  this.x=street.cart.x;this.z=street.cart.z
  }
- resize(){this.aspect=innerWidth/innerHeight;this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));this.renderer.setSize(innerWidth,innerHeight)}
+ resize(){this.aspect=innerWidth/innerHeight;this.renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<=960?1:1.35));this.renderer.setSize(innerWidth,innerHeight)}
  load(model:string){
  let pending=this.loading.get(model);if(pending)return pending
  pending=this.loader.loadAsync('./models/'+this.files[model]).then(({scene})=>{
@@ -44,8 +46,12 @@ export class View {
  if(model==='howrah_bridge'&&o.name==='near'){const im=new THREE.InstancedMesh(o.geometry.clone().applyMatrix4(o.matrixWorld),propMat,1);im.frustumCulled=false;im.count=0;this.batches.set('near',im);this.scene.add(im)}
  else if(model!=='cart')geos.push(o.geometry.clone().applyMatrix4(o.matrixWorld))}})
  if(geos.length){const g=geos.length===1?geos[0]:mergeGeometries(geos)
- const im=new THREE.InstancedMesh(g,propMat,160);im.frustumCulled=false;im.count=0;im.castShadow=im.receiveShadow=true;im.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
- this.batches.set(model,im);this.scene.add(im)}
+ const name=this.files[model]
+ const detail=/^(people|buildings|vehicles|street)\//.test(name)?levels(g,name.startsWith('people'),name.startsWith('buildings')):[g]
+ const meshes=detail.map((geo,i)=>{
+ const im=new THREE.InstancedMesh(geo,propMat,160);im.frustumCulled=false;im.count=0;im.castShadow=i===0;im.receiveShadow=i!==2;im.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+ this.batches.set(i?model+'-'+i:model,im);this.scene.add(im);return im})
+ this.tiers.set(model,meshes)}
  return scene})
  this.loading.set(model,pending);return pending}
  hardware(){
@@ -102,7 +108,7 @@ export class View {
  if(score>best){best=score;this.ox=x;this.oz=z}}
  }
  add(model:string,x:number,z:number,yaw=0,s=1,sy=s,y=0){
- const im=this.batches.get(model);if(!im){void this.load(model);return}
+ const lod=this.tiers.get(model),d=(x-this.x)**2+(z-this.z)**2,phone=innerWidth<=960;const im=lod&&lod.length===3?lod[d>(phone?32:43)**2?2:d>(phone?14:23)**2?1:0]:this.batches.get(model);if(!im){void this.load(model);return}
  if(im.count>=im.instanceMatrix.count)return
  dummy.position.set(x,y,z);dummy.rotation.set(0,yaw,0);dummy.scale.set(s,sy,s);dummy.updateMatrix()
  im.setMatrixAt(im.count++,dummy.matrix)}
@@ -138,7 +144,7 @@ export class View {
  }}
  draw(t:number,dt:number){
  const st=this.street,c=st.cart,r=this.renderer,cam=this.cam
- const k=1-Math.exp(-dt/T.easeSeconds)
+ const k=st.opts.reduced?1:1-Math.exp(-dt/T.easeSeconds)
  this.size+=((st.open?st.big?T.bigViewM:T.stallViewM:T.pushViewM)-this.size)*k
  if(Math.hypot(c.x-this.cx,c.z-this.cz)>3||st.sinceOpen<dt*1.1)this.recenter()
  if(Math.hypot(c.x-this.x,c.z-this.z)>20){this.x=c.x;this.z=c.z}
@@ -165,7 +171,7 @@ export class View {
  if(st.open&&st.active&&st.wet&&st.run.own.includes('tarp')){cart.getObjectByName('tarp')!.visible=true;cart.getObjectByName('canopy')!.visible=false}
  if(st.gusting)for(const [name,im] of this.batches)if(name==='rain_tree'||name==='banyan'){for(let i=0;i<im.count;i++){im.getMatrixAt(i,dummy.matrix);dummy.matrix.elements[4]+=.18*Math.sin(st.time*5);im.setMatrixAt(i,dummy.matrix)}}
  this.woman.visible=this.vendor.visible=false;const v=st.active&&st.run.who==='vendor_woman'?this.woman:this.vendor;cart.visible=v.visible=!st.active||!st.state.ride;if(!cart.visible)this.add('cycle_van',c.x,c.z,ry);v.position.copy(cart.getObjectByName(st.open?'vendor':'handles')!.position);if(!st.open)v.position.z-=.25;v.position.applyAxisAngle(THREE.Object3D.DEFAULT_UP,ry).add(cart.position);v.rotation.y=ry
- const swing=Math.sin(st.time*8)
+ const swing=st.opts.reduced?0:Math.sin(st.time*8)
  v.getObjectByName('arm_r')!.rotation.x=st.open?-.75-.2*swing:-1.15;v.getObjectByName('arm_l')!.rotation.x=st.open?-.45:-1.15
  v.getObjectByName('leg_l')!.rotation.x=st.open?0:swing*.13*c.speed;v.getObjectByName('leg_r')!.rotation.x=-v.getObjectByName('leg_l')!.rotation.x
  if(st.active)this.fittings();if(st.open){if(st.night||st.active&&st.state.queue.some(o=>o.regular==='sen'))this.local('street_dog',-.1,-.1);this.socket('gas_cylinder','gas');this.local('price_board',1.75,.75,-.15);this.local('water_jar',1.4,.1)
@@ -189,7 +195,7 @@ export class View {
  U.uFogC.value.set(M.fog);U.uNight.value=st.dark?0:M.night;U.uTint.value.fromArray(M.tint)
  if(st.dark)U.uTint.value.set(.42,.55,.68)
  G.uWet.value=+st.wet;G.uFlood.value=+st.flood;this.rails.visible=!st.flood
- this.rain.visible=st.wet;this.rain.position.set(x,-(st.time*14%14),z)
+ this.rain.visible=st.wet&&!st.opts.reduced;this.rain.position.set(x,-(st.time*14%14),z)
  setLamps(st.night&&!st.dark?this.lamps:[])
  if(st.open&&st.active&&(st.dark||st.night))U.uLamps.value[0].set(c.x,c.z,st.run.own.includes('lamp')?11:st.dark?3:7,1)
  r.render(this.scene,cam)

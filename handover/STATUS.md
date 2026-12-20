@@ -10,7 +10,6 @@ Simplifications so far include basic lane following, approximate walker avoidanc
 
 Next up is the cooking reference, evening sales and full resume.
 
-
 ## 2 · Cook and sell at the cart
 
 Played the supplied tawa page first. Two dishes can request input almost together and the early hint vanishes quickly. Kept the timing, extended the hint and made Space start the first waiting order on an empty griddle. Ported the mission dependencies together since cooking uses the generator and ledger. The fixed 16–19 shift includes three recipes, orders, tips, gas, stock, pause, receipts, past runs, two autosave slots and a full mid-shift resume. Queue members use the cart sockets. For now eating and approach poses are simple. Build and play check passed.
@@ -46,3 +45,23 @@ Next up is sound, accessibility, phone controls, share cards, offline play and d
 Checked Suno in the built-in browser. The account was out of credits for the month, so the four themes and all effects are original Web Audio synthesis with no external samples. Quiet gaps, changing melodies, cooking cues, settings, gamepad inputs, keyboard remapping, Evening stroll, accessible ready shapes, save backup, score PNG and credits are integrated. The service worker precaches the static subfolder in the background. Added three geometry levels for common objects. Some small phone panels scroll. Build and opening a shift and Settings passed.
 
 Next up is final milestone testing and fixes.
+
+## 8 · Play checks, balance and publication
+
+Built the TypeScript port of the mission suite. Fixed a tram approaching on the opposing track, added corner checks for braking, tightened the camera framing, adjusted mobile menus and cooking controls, and fixed offline cache matching and storage fallback. The title, canonical URL, social preview and VideoGame metadata describe the Kolkata street food cart game. The repository has a project description, homepage, topics, controls and a short About me section.
+
+### Results
+
+- The production build and strict TypeScript checks passed. The initial title load measured 3.82 to 3.83 MB across the tested browsers before the background offline download.
+- All nine simulation and map checks passed. All 60 pitches were connected. Five-minute samples of projected open terrain for 10 stalls and 10 journeys at two aspect ratios had minimum averages of 85% at stalls and 74.8% on routes. These estimates use map data and camera projection. They do not measure occlusion by each object or menu.
+- The mission suite checked 4,320 plans and 49,032 simulated days and reported “all good”. Staying at home paid a median eight months. The full strategy reached the original 40-month cap and the extended 50-month cap. At 1.3 times base prices without a reason, 24% of regular-price buyers still bought in Hatibagan and 81% on Park Street.
+- Tested the timer floors for all dishes, flame settings and hand speeds, the 20-second round warning and the three-second protection against surprise bumps. The College Street tram passed in the first minute. An automated Space-only cook served 16 plates in the first two game hours on a fixed seed.
+- Played 60 seconds each at 1440 × 810 with keys and 844 × 390 with touch. Reloading restored the same active food, queue, arrivals, clock and ledger. A second test restored a full queue mid-cook. Checked the link hit area across the screens at both sizes and checked the exported score PNG.
+- Chrome, Edge, Firefox and Playwright WebKit opened, played and paused. Chrome resumed offline. Edge played with storage blocked and warned about saves. The rainy festival scene with a power cut reached 71 draw calls and 136,131 triangles in the phone-sized samples.
+- The README lists commands to reproduce these checks. Tests and dev-only scene controls stay out of the static site.
+
+### Scope and remaining checks
+
+The public build uses original synthesized music because the requested music service had no remaining credits. The optional clerk starts off. Traffic, pedestrian responses, the match and landmark staging are simplified. The camera and traffic checks sample specific routes and cases. They cannot guarantee every possible encounter or a frame free of allocations. Some English labels remain in the screen code. The supplied Bangla names are retained.
+
+All eight software milestones are published. Physical Android and iPhone performance, native Safari, device audio, first-time human play balance and review of the signs by a Kolkata Bangla reader still need hands-on verification. Browser emulation and automated cooks cover only part of those checks.

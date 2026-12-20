@@ -1,7 +1,27 @@
 {
-  "name":"garam-tawa","version":"1.0.0","private":true,"type":"module",
-  "scripts":{"dev":"vite","build":"tsc --noEmit && vite build && node offline.mjs","preview":"vite preview"},
-  "dependencies":{"three":"0.187.0"},
-  "devDependencies":{"@types/three":"0.187.0","typescript":"~5.9.3","vite":"^8.0.0","prettier":"^3.6.2"}
+  "name": "garam-tawa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node offline.mjs",
+    "preview": "vite preview",
+    "test": "tsx --test tests/*.test.ts && tsx tests/test.mjs",
+    "test:browser": "node tests/play.mjs",
+    "test:streets": "node tests/streets.mjs",
+    "test:compat": "node tests/compat.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "playwright": "^1.66.1",
+    "pngjs": "^7.0.0",
+    "prettier": "^3.6.2",
+    "tsx": "^4.23.16",
+    "typescript": "~5.9.3",
+    "vite": "^8.0.0"
+  }
 }
-

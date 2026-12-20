@@ -1,19 +1,19 @@
-# Credits and licences
+# Garam Tawa credits
 
-Show the first block on the credits screen. Keep the short line on the title screen.
+Garam Tawa is a browser game by [Tanzir Rahman](https://tanziro.com/). The streets are shortened and small lanes are left out. The people, stalls, prices and optional yellow line round are fictional.
 
-**Title screen:** Map data: OpenStreetMap contributors
+## Streets and map data
 
-**Credits screen**
+Streets, parks, water, rail and tram lines © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The [map files](../public/world/) are available under the [Open Database Licence](https://opendatacommons.org/licenses/odbl/1-0/). They include `road.png`, `kind.png`, `lots.bin` and `city.json`. The map licence covers the derived database. The game code, models and art are separate works.
 
-- Streets, parks, water, rail and tram lines: © OpenStreetMap contributors, under the Open Database Licence. https://www.openstreetmap.org/copyright
-- Type: Jersey 10 and Jersey 15 by Sarah Cadigan-Fried, Anek Bangla by Ek Type, under the SIL Open Font License
-- Icons: pixelarticons by Gerrit Halfmann, MIT. Others drawn for this game
-- Three.js, MIT
-- Models, sprites and screens made for this game
-- Music and sounds are original Web Audio synthesis. The four themes (morning, afternoon, night and puja night), drum voices, sizzle, bell, horns, spatula, rain, radio, crows, whistle and ready tones are implemented in src/audio/street.ts. The synthesizer and musical patterns are available under MIT, with no third-party samples. See public/NOTICE.txt.
+## Art, type and code
 
-**Say this too:** The streets are real, but shortened, and small lanes are left out. The people, the stalls and the yellow line round are invented. Prices are game prices.
+- Models, sprites, screens and additional icons were made for Garam Tawa.
+- Jersey 10 and Jersey 15 by Sarah Cadigan-Fried, and Anek Bangla by Ek Type, are available under the SIL Open Font License.
+- Pixelarticons by Gerrit Halfmann and Three.js are available under the MIT licence.
 
-**The map files stay open.** `road.png`, `kind.png`, `lots.bin` and `city.json` are made from OpenStreetMap data, so they stay under the Open Database Licence, and anyone may ask for them. The extract they came from is in `handover/tools/map/raw`. This does not reach the code, the models or the art.
+## Music and sound
 
+The [Web Audio synthesizer](../src/audio/street.ts) plays four original themes for morning, afternoon, night and puja night. It also produces the drum voices, sizzle, bells, horns, spatula, rain, radio, crows, whistle and cooking cues. It uses no external samples. The synthesis code and musical patterns are available under the MIT licence.
+
+See the [licence notices](../public/NOTICE.txt).

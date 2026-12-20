@@ -22,3 +22,9 @@ Next up is the planning board, van and monthly settlement.
 The morning board offers calm, fair and custom plans at all 60 pitches. Added opening and packing time, morning market, adjustable hours, van travel on a two-metre grid, late shifts, low stock, receipts, months and three marks. The van uses the supplied cycle van model. New runs pick the first pitch of a district as home. The chart can set another destination. Lighting switches by time, with interpolation to follow. Build and a new run through the market to opening passed.
 
 Next up is the ten bold jobs, their crowds and helper.
+
+## 4 · Take big jobs and work with a helper
+
+All ten seeded big plans now appear in their seasons. Timed orders pay on delivery or at the deadline with the supplied partial payout. Switch order priority during play. T calls customers, the helper brings 10 portions at shop prices in 40 s and can be hired after a big shift. Added job-specific props and crowds. The market can scale purchases down to leave a van fare. Build and boarding the van for a big shift passed. Crowd poses and event dressing are simplified, with spectator groups instead of a full football match.
+
+Next up is weather, street events, optional rounds and the rival.

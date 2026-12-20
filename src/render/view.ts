@@ -1,3 +1,4 @@
+import {hash} from '../world'
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -77,6 +78,24 @@ export class View {
  project(x:number,z:number,y:number){point.set(x,y,z).project(this.cam);point.x=(point.x+1)*innerWidth/2;point.y=(1-point.y)*innerHeight/2;return point}
  visible(x:number,z:number,pad=3){const dx=x-this.x,dz=z-this.z;return Math.abs(dx-dz)<this.size*this.aspect*.708+pad*1.42&&Math.abs(dx+dz)<this.size*1.225+pad*1.42}
  body(p:Body,t:number){if(this.visible(p.x,p.z,Math.max(2,p.length)))this.add(p.model,p.px+(p.x-p.px)*t,p.pz+(p.z-p.pz)*t,p.pyaw+angle(p.yaw-p.pyaw)*t)}
+ event(){
+ const st=this.street
+ if(st.helper)this.socket('helper','helper',.5)
+ if(!st.big)return
+ const job=st.run.plan.type
+ if(st.festival){this.local('pandal',-12,8,.8);this.local('dhaki',-7,4);this.local('dhaki',-6,4)}
+ if(st.festival||job==='wedding'){this.local('string_lights',-6,2);this.local('string_lights',5,4);if(!st.festival)this.local('flower_stall',-8,1)}
+ if(job==='book_fair')for(let i=-2;i<=2;i++)if(i)this.local('book_stall',i*4,1)
+ if(job==='film_crew'){this.local('trident_lamp',-5,2);this.local('trident_lamp',6,1);this.local('bamboo_barrier',5,4)}
+ if(job==='market_dawn')for(let i=0;i<5;i++)this.local('sacks',4+i,1)
+ if(job==='office_lunch')this.local('tiffin',2,0)
+ if(job==='late_taxis')this.local('yellow_taxi',7,-5,Math.PI/2)
+ let n=0;const c=st.cart
+ for(let i=0;i<700&&n<100;i++){
+ const x=c.x+(hash(i,1,11)-.5)*42,z=c.z+(hash(i,2,11)-.5)*38
+ if(!this.visible(x,z,0)||Math.hypot(x-c.x,z-c.z)<4||st.w.toKerb(x,z)>-2.8||!st.w.open(x,z))continue
+ this.add(job==='match_night'&&i%2?'football_fan':st.people[i%st.people.length]?.model||'shopper',x,z,Math.atan2(c.x-x,c.z-z)+Math.sin(st.time+i)*.14);n++
+ }}
  draw(t:number,dt:number){
  const st=this.street,c=st.cart,r=this.renderer,cam=this.cam
  const k=1-Math.exp(-dt/T.easeSeconds)
@@ -88,7 +107,7 @@ export class View {
  cam.position.set(this.x+86,86,this.z+86);cam.lookAt(this.x,0,this.z);cam.updateMatrixWorld()
  for(const im of this.batches.values())im.count=0
  for(const a of this.near)if(this.visible(a.x,a.z,10))this.add(a.model,a.x,a.z,a.yaw,a.s,a.sy)
- for(const b of st.vehicles)this.body(b,t)
+ if(!st.festival)for(const b of st.vehicles)this.body(b,t)
  for(const p of st.people)this.body(p,t)
  for(let i=0;i<this.chalk.length;i++)this.chalk[i].visible=!st.open&&dist(st.w.city.pitches[i],c)<T.chalkRangeM
  this.steam.count=0;const cart=this.cart,ry=c.pyaw+angle(c.yaw-c.pyaw)*t
@@ -99,7 +118,7 @@ export class View {
  v.getObjectByName('arm_r')!.rotation.x=st.open?-.75-.2*swing:-1.15;v.getObjectByName('arm_l')!.rotation.x=st.open?-.45:-1.15
  v.getObjectByName('leg_l')!.rotation.x=st.open?0:swing*.13*c.speed;v.getObjectByName('leg_r')!.rotation.x=-v.getObjectByName('leg_l')!.rotation.x
  if(st.open){this.socket('gas_cylinder','gas');this.local('price_board',1.75,.75,-.15);this.local('water_jar',1.4,.1)
- if(st.active){
+ if(st.active){this.event()
  for(const o of st.state.queue)this.socket(o.who,'queue_'+o.spot,Math.PI,Math.max(0,1.5-o.wait)*2)
  for(let i=0;i<st.state.eaters.length;i++)this.local(st.state.eaters[i].who,-2.7-(i>>1),1+i%2,Math.PI*.7)
  let slot=0;for(const it of st.k.items){this.socket(it.dish==='roll'?it.step?'egg_paratha':'paratha':it.dish==='chow'?'wok_noodles':'bhaji_pan','slot_'+(slot++%6))}
@@ -115,4 +134,3 @@ export class View {
  r.render(this.scene,cam)
  }
 }
-

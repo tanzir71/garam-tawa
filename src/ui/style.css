@@ -37,3 +37,4 @@ button,a,[data-act]{pointer-events:auto;cursor:pointer}
 .pin.selected{background:var(--mustard);width:16px;height:16px;z-index:2}
 @media(max-width:1000px){.chart .card{max-width:62vw}}
 @media(max-width:660px){.city{display:none}.chart .card{max-width:94vw}}
+.helper{top:128px;left:24px}

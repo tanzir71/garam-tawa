@@ -28,3 +28,9 @@ Next up is the ten bold jobs, their crowds and helper.
 All ten seeded big plans now appear in their seasons. Timed orders pay on delivery or at the deadline with the supplied partial payout. Switch order priority during play. T calls customers, the helper brings 10 portions at shop prices in 40 s and can be hired after a big shift. Added job-specific props and crowds. The market can scale purchases down to leave a van fare. Build and boarding the van for a big shift passed. Crowd poses and event dressing are simplified, with spectator groups instead of a full football match.
 
 Next up is weather, street events, optional rounds and the rival.
+
+## 5 · Weather, the neighbouring stall and an optional yellow line round
+
+The seeded weather now changes ground, visibility, canopy, umbrella crowd and speed. Power cuts leave a pool of light at the cart. Added the cheaper stall and a perfect-plate recovery, price reasons, alerts, gusts, change delays, rising prices, a chalk edge and one invented clerk with a 20-second warning. The round defaults off and has a Pause switch. The round and gust interruptions freeze cooking, protecting food during the time penalty. Build and the price board play check passed.
+
+Next up is workshop, regulars and district details.

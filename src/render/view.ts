@@ -1,3 +1,4 @@
+import {edge} from '../sim/events'
 import {hash} from '../world'
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -16,9 +17,14 @@ export class View {
  batches=new Map<string,THREE.InstancedMesh>();items:Item[]=[];near:Item[]=[];lamps:number[][]=[]
  cart!:THREE.Group;vendor!:THREE.Group;rails!:THREE.Mesh
  x=0;z=0;cx=Infinity;cz=Infinity;ox=0;oz=0;size=T.pushViewM;aspect=1
+ rain=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#dfe9ea',transparent:true,opacity:.42}))
+ line=new THREE.Mesh(new THREE.PlaneGeometry(5,.12).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xf3eedf,transparent:true,opacity:.75}))
+ tint=new THREE.Color()
  steam=new THREE.InstancedMesh(new THREE.PlaneGeometry(.18,.18),new THREE.MeshBasicMaterial({color:0xf3eedf,transparent:true,opacity:.42,depthWrite:false,side:THREE.DoubleSide}),12)
  constructor(public street:Game){
- this.scene.add(this.steam);this.steam.frustumCulled=false
+ const drops:number[]=[];for(let i=0;i<1800;i++){const x=(hash(i,1)-.5)*90,z=(hash(i,2)-.5)*90,y=hash(i,3)*28;drops.push(x,y,z,x+.12,y+1.1,z-.1)}
+ this.rain.geometry.setAttribute('position',new THREE.Float32BufferAttribute(drops,3))
+ this.scene.add(this.rain,this.line,this.steam);this.steam.frustumCulled=false
  const r=this.renderer,L=this.sun
  r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap
  document.body.prepend(r.domElement);this.resize();window.addEventListener('resize',()=>this.resize())
@@ -80,6 +86,11 @@ export class View {
  body(p:Body,t:number){if(this.visible(p.x,p.z,Math.max(2,p.length)))this.add(p.model,p.px+(p.x-p.px)*t,p.pz+(p.z-p.pz)*t,p.pyaw+angle(p.yaw-p.pyaw)*t)}
  event(){
  const st=this.street
+ const f=st.state.fx
+ if(st.rival){this.local('rival_cart',6,0);this.local('rival',6,-1)}
+ if(st.roundEnabled&&(f.warning||f.inspection)){
+ this.line.visible=true;this.line.rotation.y=this.cart.rotation.y;this.line.position.set(0,.055,edge(st)-1.2).applyAxisAngle(THREE.Object3D.DEFAULT_UP,this.cart.rotation.y).add(this.cart.position)
+ this.local('clerk',-2-f.warning*.62,2,Math.PI/2)}
  if(st.helper)this.socket('helper','helper',.5)
  if(!st.big)return
  const job=st.run.plan.type
@@ -108,11 +119,13 @@ export class View {
  for(const im of this.batches.values())im.count=0
  for(const a of this.near)if(this.visible(a.x,a.z,10))this.add(a.model,a.x,a.z,a.yaw,a.s,a.sy)
  if(!st.festival)for(const b of st.vehicles)this.body(b,t)
- for(const p of st.people)this.body(p,t)
+ for(const p of st.people){this.body(p,t);if(st.wet&&this.visible(p.x,p.z)&&hash(p.lane,2)<.65)this.add('umbrella_black',p.x,p.z,p.yaw,1,1,2.05)}
  for(let i=0;i<this.chalk.length;i++)this.chalk[i].visible=!st.open&&dist(st.w.city.pitches[i],c)<T.chalkRangeM
- this.steam.count=0;const cart=this.cart,ry=c.pyaw+angle(c.yaw-c.pyaw)*t
+ this.line.visible=false;this.steam.count=0;const cart=this.cart,ry=c.pyaw+angle(c.yaw-c.pyaw)*t
  cart.position.set(c.px+(c.x-c.px)*t,.06*Math.sin(st.kerb*Math.PI/T.kerbSeconds),c.pz+(c.z-c.pz)*t);cart.rotation.y=ry
  for(const o of cart.children[0].children)if(o instanceof THREE.Mesh)o.visible=o.name==='base'||(st.open?o.name!=='packed'&&o.name!=='tarp'&&(o.name!=='lights'||st.night):o.name==='packed')
+ if(st.open&&st.active&&st.wet&&st.run.own.includes('tarp')){cart.getObjectByName('tarp')!.visible=true;cart.getObjectByName('canopy')!.visible=false}
+ if(st.gusting)for(const [name,im] of this.batches)if(name==='rain_tree'||name==='banyan'){for(let i=0;i<im.count;i++){im.getMatrixAt(i,dummy.matrix);dummy.matrix.elements[4]+=.18*Math.sin(st.time*5);im.setMatrixAt(i,dummy.matrix)}}
  const v=this.vendor;cart.visible=v.visible=!st.active||!st.state.ride;if(!cart.visible)this.add('cycle_van',c.x,c.z,ry);v.position.copy(cart.getObjectByName(st.open?'vendor':'handles')!.position);if(!st.open)v.position.z-=.25;v.position.applyAxisAngle(THREE.Object3D.DEFAULT_UP,ry).add(cart.position);v.rotation.y=ry
  const swing=Math.sin(st.time*8)
  v.getObjectByName('arm_r')!.rotation.x=st.open?-.75-.2*swing:-1.15;v.getObjectByName('arm_l')!.rotation.x=st.open?-.45:-1.15
@@ -128,9 +141,19 @@ export class View {
  else for(let i=0;i<4;i++)this.socket(i%2?'student_boy':'shopper','queue_'+i,Math.PI)}
  for(const im of this.batches.values()){im.visible=im.count>0;if(im.visible)im.instanceMatrix.needsUpdate=true}
  const M=MOOD[st.light],L=this.sun,x=Math.round(this.x*14)/14,z=Math.round(this.z*14)/14
- this.sky.color.set(M.sky);this.sky.groundColor.set(M.ground);this.sky.intensity=M.hemiI;L.color.set(M.sun);L.intensity=M.sunI
+ const mix=Math.min(1,dt/6)
+ const blend=(target:THREE.Color,h:string)=>target.lerp(this.tint.set(h),mix)
+ blend(this.sky.color,M.sky);blend(this.sky.groundColor,M.ground);blend(L.color,M.sun)
+ this.sky.intensity+=(M.hemiI-this.sky.intensity)*mix;L.intensity+=(M.sunI-L.intensity)*mix
  L.position.set(x+M.dir[0]*120,M.dir[1]*120,z+M.dir[2]*120);L.target.position.set(x,0,z)
- U.uTime.value=st.time;U.uFocus.value.set(x,0,z);U.uFog.value.set(this.size*1.5,this.size*2.6);U.uFogC.value.set(M.fog);U.uNight.value=M.night;U.uTint.value.fromArray(M.tint);setLamps(st.night?this.lamps:[])
+ U.uTime.value=st.time;U.uFocus.value.set(x,0,z)
+ if(st.fog)U.uFog.value.set(44,84);else U.uFog.value.set(this.size*1.5,this.size*2.6)
+ U.uFogC.value.set(M.fog);U.uNight.value=st.dark?0:M.night;U.uTint.value.fromArray(M.tint)
+ if(st.dark)U.uTint.value.set(.42,.55,.68)
+ G.uWet.value=+st.wet;G.uFlood.value=+st.flood;this.rails.visible=!st.flood
+ this.rain.visible=st.wet;this.rain.position.set(x,-(st.time*14%14),z)
+ setLamps(st.night&&!st.dark?this.lamps:[])
+ if(st.open&&st.active&&(st.dark||st.night))U.uLamps.value[0].set(c.x,c.z,st.run.own.includes('lamp')?11:st.dark?3:7,1)
  r.render(this.scene,cam)
  }
 }

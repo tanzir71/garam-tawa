@@ -1,3 +1,5 @@
+import {events,conditions} from './events'
+import {weather} from '../tuning'
 import {HELPER,SHOP} from '../tuning'
 import {route} from '../world/path'
 import {shopping,estimate,makeDay} from '../jobs/generator'
@@ -13,10 +15,11 @@ import {makeSaves,autosave} from '../jobs/save'
 import {BOARD,DAY,DISH,T} from '../tuning'
 export const dishes:K.Dish[]=['roll','chow','bhaji']
 type Customer=Person&{spot:number,left:number,wait:number}
-function fresh(){return {hire:false,call:0,errand:0,cargo:{} as Record<string,number>,orderFirst:true,selection:0,chosen:0,from:'board',basket:{} as Record<string,number>,refill:false,price:0,off:[] as K.Dish[],warned:[] as K.Dish[],low:'roll' as K.Dish,ride:null as {points:{x:number,z:number}[],time:number,all:number,index:number}|null,setup:0,clock:0,k:K.newKitchen(),queue:[] as Customer[],line:[] as Person[],eaters:[] as {who:string,left:number}[],open:false,screen:'play',receipt:null as ReturnType<typeof act.close>|null}}
+function fresh(){return {fx:conditions(),hire:false,call:0,errand:0,cargo:{} as Record<string,number>,orderFirst:true,selection:0,chosen:0,from:'board',basket:{} as Record<string,number>,refill:false,price:0,off:[] as K.Dish[],warned:[] as K.Dish[],low:'roll' as K.Dish,ride:null as {points:{x:number,z:number}[],time:number,all:number,index:number}|null,setup:0,clock:0,k:K.newKitchen(),queue:[] as Customer[],line:[] as Person[],eaters:[] as {who:string,left:number}[],open:false,screen:'play',receipt:null as ReturnType<typeof act.close>|null}}
 type Session=ReturnType<typeof fresh>&{run:Run;day:Day;plans:Plan[]}
 export class Game extends Street{
- saves=makeSaves<Session,{}>()
+ saves=makeSaves<Session,{round:boolean}>()
+ roundEnabled=this.saves.settings().round??false;dark=false;rival=false;fog=false;change=false;
  newHome=8;newSeason='winter';who='vendor';revision=0
  active=false;page='title';state!:Session;count=0;notice='';popTime=0;failed=false;returnTo='title';replay?:Start
  get run(){return this.state.run as Shift}
@@ -47,7 +50,7 @@ export class Game extends Street{
  morning(run:Run){
  const {day,plans}=makePlans(this.w.city,run)
  this.state={...fresh(),day,plans,run}
- this.big=this.festival=false;this.arrive(run.home);this.target=run.home
+ this.big=this.festival=this.wet=this.flood=this.dark=this.rival=this.fog=this.change=false;this.arrive(run.home);this.target=run.home
  this.state.chosen=run.home;this.go('board')}
  restore(){this.wheels=this.run.own.includes('wheels')}
  get plan(){return this.state.plans[this.state.selection]}
@@ -97,13 +100,14 @@ export class Game extends Street{
  if(amount>=d){amount-=d;c.x=p.x;c.z=p.z;ride.index++}else{c.x+=amount*Math.sin(c.yaw);c.z+=amount*Math.cos(c.yaw);amount=0}}
  if(ride.time>=ride.all){s.ride=null;this.arrive(this.target);this.save()}}
  get hour(){return this.active&&this.run.hour!=null?this.run.hour+this.state.clock/DAY.hourS:17}
- get light(){return this.hour<8?'dawn':this.hour<17.5?'day':this.hour<19.5?'dusk':'night'}
+ get gusting(){return this.active&&this.open&&this.state.fx.gust>0&&this.state.fx.gust<=weather.windWarnS}
+ get light(){if(this.fog)return 'fogm';if(this.wet)return 'storm';return this.hour<8?'dawn':this.hour<17.5?'day':this.hour<19.5?'dusk':'night'}
  get ready(){return this.run.hour>=this.run.plan.hours[0]&&this.state.setup<=0}
  setPlan(i:number){this.state.selection=i;this.state.chosen=this.plan.pitch}
  chart(back:string){this.state.from=back;this.state.chosen=back==='play'?this.target:back==='title'?T.homeId:this.plan.pitch;this.page='chart';if(this.active)this.save()}
  
  customers(){const r=this.run,p=this.w.city.pitches[r.pitch],day=this.state.day,h=r.hour
- const rate=crowdAt(day,p.district,h,r.pitch===this.plan.pitch?r.plan.crowd:1)*pull(day,r,p.district,h,BOARD[r.board.roll])
+ const rate=(this.rival&&this.state.fx.rivalPerfect>=3?1.25:1)*crowdAt(day,p.district,h,r.pitch===this.plan.pitch?r.plan.crowd:1)*pull(day,r,p.district,h,BOARD[r.board.roll])
  this.state.line=arrivals(r,day,p,h).filter(c=>c.u<rate*(c.at-this.state.clock<this.state.call?1+HELPER.callPull:1)/30&&c.at>=this.state.clock)}
  pop(str:string){this.notice=str;this.popTime=1.2}
  cook(d:K.Dish){if(this.state.off.includes(d))return this.pop("Off the board");if(!canMake(this.run,d))return this.pop('Out of stock or gas')
@@ -127,9 +131,10 @@ export class Game extends Street{
  if(e.item){act.burnt(r,e.item.dish);this.pop('Burnt')}else this.pop(e.what==='cold'?'Gone cold':'The pot dried')}
  if(s.orderFirst)this.fillOrder();for(let i=0;i<s.queue.length;i++){
  const o=s.queue[i];o.wait+=dt*(this.helper?.82:1)
+ if(this.change&&o.pays==='note'&&o.wait<weather.changeS)continue
  while(o.left&&canMake(r,o.dish)){
  const p=K.hand(k,o.dish);if(!p)break
- const paid=act.serve(r,d,o.dish,p.quality,{chicken:o.chicken&&r.stock.chicken>=1})
+ if(this.rival&&p.quality==='perfect')s.fx.rivalPerfect++;const paid=act.serve(r,d,o.dish,p.quality,{chicken:o.chicken&&r.stock.chicken>=1})
  r.gas=Math.max(0,Math.min(100,r.gas-DISH[o.dish].gas*(K.FLAME[k.flame].gas-1)))
  o.left--;o.wait=Math.max(0,o.wait-8);this.pop('+'+paid+(p.quality==='perfect'?' with tip':''))}
  if(!o.left||o.wait>o.patienceS){if(o.left)act.walked(r,d);else s.eaters.push({who:o.who,left:6+4*o.odd});s.queue.splice(i--,1)}}
@@ -141,6 +146,7 @@ export class Game extends Street{
  action(key:string){
  this.revision++
  const [cmd,arg,n]=key.split(':'),s=this.state
+ if(key==='round'){this.roundEnabled=!this.roundEnabled;this.saves.saveSettings({...this.saves.settings(),round:this.roundEnabled});if(!this.roundEnabled)events(this,0);return}
  if(cmd==='send'){this.send(arg as K.Dish);return}
  if(key==='hire'){s.hire=!s.hire;return}
  if(key==='order'){s.orderFirst=!s.orderFirst;return}
@@ -190,6 +196,10 @@ export class Game extends Street{
  if(key==='m'||key==='v'){this.chart('play');return}
  if(key==='q'){this.go('prices');return}
  if(key==='c')this.pop(act.cha(this.run)?'Cha · +14 legs':'No more cha')
+ if(s.fx.closed)return
+ if(this.open&&key==='s'&&!s.fx.pulling){s.fx.pulling=weather.actionS;return}
+ if(this.open&&key==='x'&&!s.fx.stacked&&this.run.own.includes('stools')){s.fx.stacking=weather.actionS;return}
+ if(this.open&&key===' '&&this.gusting&&!s.fx.held){s.fx.held=true;this.pop('Canopy held');return}
  if(s.setup>0)return
  if(key==='e'&&this.toggle()){s.setup=this.open?DAY.openS:DAY.packS;if(this.open){const p=this.pitch,r=this.run;r.pitch=r.plan.pitch=p.id;r.plan.district=p.district;this.customers()}else this.state.queue=[];this.save();return}
  if(!this.open||!this.ready)return
@@ -203,7 +213,7 @@ export class Game extends Street{
  if(this.count){this.count=Math.max(0,this.count-dt);return}
  if(!this.playing)return
  const r=this.run,s=this.state
- this.big=r.plan.big&&r.pitch===s.plans[s.selection].pitch&&this.open;this.festival=this.big&&r.plan.type==='puja_night'
+ events(this,dt);this.big=r.plan.big&&r.pitch===s.plans[s.selection].pitch&&this.open;this.festival=this.big&&r.plan.type==='puja_night'
  if(s.call>0)s.call=Math.max(0,s.call-dt)
  if(s.errand>0){s.errand=Math.max(0,s.errand-dt);if(!s.errand){for(const [i,n] of Object.entries(s.cargo))r.stock[i]+=n;this.pop('Back with stock');s.cargo={}}}
  this.tired=r.legs<LEGS.tired;this.night=this.hour>=17.5
@@ -213,7 +223,7 @@ export class Game extends Street{
  else if(!this.open){const m=Math.hypot(this.cart.x-this.cart.px,this.cart.z-this.cart.pz);r.stats.metres+=m;r.legs=Math.max(0,r.legs-m*LEGS.metre*(this.wheels?.5:1)*(lean?2:1))}
  s.clock+=dt
  if(s.setup>0){s.setup=Math.max(0,s.setup-dt);if(!s.setup&&this.open)this.customers()}
- if(this.open&&this.ready){this.trade(dt)
+ if(this.open&&this.ready&&!s.fx.closed){this.trade(dt)
  for(const d of dishes){const left=portions(r,d);if(left<=4&&left>0&&!s.warned.includes(d)&&!s.off.includes(d)){s.low=d;s.warned.push(d);this.go('low');return}}}
  while(s.clock>=DAY.hourS){s.clock-=DAY.hourS;act.hourPasses(r,SEASON[s.day.season].legs)
  if(r.plan.order&&r.hour>=r.plan.order.by)this.settle()
@@ -222,4 +232,3 @@ export class Game extends Street{
  this.customers();this.save()}
  }
 }
-

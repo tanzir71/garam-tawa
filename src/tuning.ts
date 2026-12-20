@@ -65,4 +65,4 @@ export const STEPS = {
 export const YIELD = { roll: 1, chow: 2, bhaji: 6 }, SIZE = { roll: 1, chow: 3, bhaji: 2 };   // plates made, places taken on the tawa
 export const FLAME = { low: { speed: .7, gas: .75 }, mid: { speed: 1, gas: 1 }, high: { speed: 1.35, gas: 1.6 } };
 export const BURN = 1.3, POT = { keepS: 80, rescueS: 14 }, SHELF = { cool: 18, stale: 34, gone: 50 };
-
+export const weather={insideM:1.2,lineM:2.67,creepM:.4,platesPerStep:30,gustMinS:40,windWarnS:3.2,recoverS:6,tidyS:20,changeS:3,actionS:2}

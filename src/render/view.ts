@@ -1,0 +1,107 @@
+import * as THREE from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {U,G,C,MOOD,propMat,setLamps} from './look'
+import {terrain,dress,type Item} from './terrain'
+import {Street,Body,rad,angle,dist} from '../sim/street'
+import {T} from '../tuning'
+const point=new THREE.Vector3(),dummy=new THREE.Object3D()
+export class View {
+ renderer=new THREE.WebGLRenderer({antialias:true})
+ scene=new THREE.Scene();cam=new THREE.OrthographicCamera(-1,1,1,-1,1,500)
+ sun=new THREE.DirectionalLight();sky=new THREE.HemisphereLight()
+ loader=new GLTFLoader();files:Record<string,string>={};loading=new Map<string,Promise<THREE.Group>>()
+ batches=new Map<string,THREE.InstancedMesh>();items:Item[]=[];near:Item[]=[];lamps:number[][]=[]
+ cart!:THREE.Group;vendor!:THREE.Group;rails!:THREE.Mesh
+ x=0;z=0;cx=Infinity;cz=Infinity;ox=0;oz=0;size=T.pushViewM;aspect=1
+ constructor(public street:Street){
+ const r=this.renderer,L=this.sun
+ r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap
+ document.body.prepend(r.domElement);this.resize();window.addEventListener('resize',()=>this.resize())
+ L.castShadow=true;Object.assign(L.shadow.camera,{left:-36,right:36,top:36,bottom:-36,near:1,far:320})
+ L.shadow.mapSize.set(1024,1024);L.shadow.bias=-.0006;L.shadow.normalBias=.06
+ this.scene.add(L,L.target,this.sky);this.scene.background=C(MOOD.day.fog)
+ this.rails=terrain(this.scene,street.w);this.items=dress(street.w)
+ this.x=street.cart.x;this.z=street.cart.z
+ }
+ resize(){this.aspect=innerWidth/innerHeight;this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));this.renderer.setSize(innerWidth,innerHeight)}
+ load(model:string){
+ let pending=this.loading.get(model);if(pending)return pending
+ pending=this.loader.loadAsync('./models/'+this.files[model]).then(({scene})=>{
+ scene.updateMatrixWorld(true)
+ const geos:THREE.BufferGeometry[]=[]
+ scene.traverse(o=>{if(o instanceof THREE.Mesh){o.material=propMat;o.castShadow=o.receiveShadow=true
+ if(model!=='cart')geos.push(o.geometry.clone().applyMatrix4(o.matrixWorld))}})
+ if(geos.length){const g=geos.length===1?geos[0]:mergeGeometries(geos)
+ const im=new THREE.InstancedMesh(g,propMat,160);im.frustumCulled=false;im.count=0;im.castShadow=im.receiveShadow=true;im.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+ this.batches.set(model,im);this.scene.add(im)}
+ return scene})
+ this.loading.set(model,pending);return pending}
+ async init(){
+ const kit:{name:string;file:string}[]=await (await fetch('./models/manifest.json')).json()
+ for(const m of kit)this.files[m.name]=m.file
+ this.recenter()
+ const names=new Set(['cart','vendor','price_board','water_jar','gas_cylinder','student_boy','shopper','tram'])
+ for(const p of [...this.street.people,...this.street.vehicles])names.add(p.model)
+ for(const p of this.near)if(dist(p,this.street.cart)<38)names.add(p.model)
+ await Promise.all([...names].map(n=>this.load(n)))
+ this.cart=await this.load('cart');this.vendor=await this.load('vendor');this.scene.add(this.cart,this.vendor)
+ const chalk=new THREE.Group()
+ for(let j=0;j<4;j++){const bar=new THREE.Mesh(new THREE.PlaneGeometry(j%2?2.7:3.8,.14).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xf3eedf}));bar.rotation.y=j*Math.PI/2;bar.position.set(Math.sin(bar.rotation.y)*1.85,.035,Math.cos(bar.rotation.y)*1.3);chalk.add(bar)}
+ for(const p of this.street.w.city.pitches){const o=chalk.clone();o.position.set(p.x,0,p.z);o.rotation.y=p.face*rad;this.chalk.push(o);this.scene.add(o)}
+ }
+ chalk:THREE.Group[]=[]
+ recenter(){
+ const {cart:c,w,open}=this.street;this.cx=c.x;this.cz=c.z
+ this.near=this.items.filter(q=>dist(q,c)<80);this.lamps=this.near.filter(q=>q.model==='trident_lamp').sort((a,b)=>dist(a,c)-dist(b,c)).map(q=>[q.x,q.z,8.5,.9])
+ let best=-Infinity
+ const W=this.size*this.aspect,H=this.size*Math.sqrt(3)
+ for(let x=-10;x<=10;x+=2)for(let z=-10;z<=10;z+=2){
+ if(Math.hypot(x,z)>(open?4:T.leanM)||Math.abs(x-z)>W*.46)continue
+ let score=0;for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){const u=i*W*.064,v=j*H*.064
+ if(w.open(c.x+x+v+u,c.z+z+v-u))score++}
+ score-=.04*(x*x+z*z)
+ if(score>best){best=score;this.ox=x;this.oz=z}}
+ }
+ add(model:string,x:number,z:number,yaw=0,s=1,sy=s,y=0){
+ const im=this.batches.get(model);if(!im){void this.load(model);return}
+ if(im.count>=im.instanceMatrix.count)return
+ dummy.position.set(x,y,z);dummy.rotation.set(0,yaw,0);dummy.scale.set(s,sy,s);dummy.updateMatrix()
+ im.setMatrixAt(im.count++,dummy.matrix)}
+ local(model:string,a:number,b:number,yaw=0,y=0,s=1){const {position:p,rotation:r}=this.cart
+ this.add(model,p.x+Math.cos(r.y)*a+Math.sin(r.y)*b,p.z-Math.sin(r.y)*a+Math.cos(r.y)*b,r.y+yaw,s,s,y)}
+ socket(model:string,name:string,yaw=0,dz=0){const p=this.cart.getObjectByName(name)!.position;this.local(model,p.x,p.z+dz,yaw,p.y)}
+ project(x:number,z:number,y:number){point.set(x,y,z).project(this.cam);point.x=(point.x+1)*innerWidth/2;point.y=(1-point.y)*innerHeight/2;return point}
+ visible(x:number,z:number,pad=3){const dx=x-this.x,dz=z-this.z;return Math.abs(dx-dz)<this.size*this.aspect*.708+pad*1.42&&Math.abs(dx+dz)<this.size*1.225+pad*1.42}
+ body(p:Body,t:number){if(this.visible(p.x,p.z,Math.max(2,p.length)))this.add(p.model,p.px+(p.x-p.px)*t,p.pz+(p.z-p.pz)*t,p.pyaw+angle(p.yaw-p.pyaw)*t)}
+ draw(t:number,dt:number){
+ const st=this.street,c=st.cart,r=this.renderer,cam=this.cam
+ const k=1-Math.exp(-dt/T.easeSeconds)
+ this.size+=((st.open?st.big?T.bigViewM:T.stallViewM:T.pushViewM)-this.size)*k
+ if(Math.hypot(c.x-this.cx,c.z-this.cz)>3||st.sinceOpen<dt*1.1)this.recenter()
+ if(Math.hypot(c.x-this.x,c.z-this.z)>20){this.x=c.x;this.z=c.z}
+ this.x+=(c.x+this.ox-this.x)*k;this.z+=(c.z+this.oz-this.z)*k
+ cam.top=this.size/2;cam.bottom=-cam.top;cam.right=cam.top*this.aspect;cam.left=-cam.right;cam.updateProjectionMatrix()
+ cam.position.set(this.x+86,86,this.z+86);cam.lookAt(this.x,0,this.z);cam.updateMatrixWorld()
+ for(const im of this.batches.values())im.count=0
+ for(const a of this.near)if(this.visible(a.x,a.z,10))this.add(a.model,a.x,a.z,a.yaw,a.s,a.sy)
+ for(const b of st.vehicles)this.body(b,t)
+ for(const p of st.people)this.body(p,t)
+ for(let i=0;i<this.chalk.length;i++)this.chalk[i].visible=!st.open&&dist(st.w.city.pitches[i],c)<T.chalkRangeM
+ const cart=this.cart,ry=c.pyaw+angle(c.yaw-c.pyaw)*t
+ cart.position.set(c.px+(c.x-c.px)*t,.06*Math.sin(st.kerb*Math.PI/T.kerbSeconds),c.pz+(c.z-c.pz)*t);cart.rotation.y=ry
+ for(const o of cart.children[0].children)if(o instanceof THREE.Mesh)o.visible=o.name==='base'||(st.open?o.name!=='packed'&&o.name!=='tarp'&&(o.name!=='lights'||st.night):o.name==='packed')
+ const v=this.vendor;v.position.copy(cart.getObjectByName(st.open?'vendor':'handles')!.position);if(!st.open)v.position.z-=.25;v.position.applyAxisAngle(THREE.Object3D.DEFAULT_UP,ry).add(cart.position);v.rotation.y=ry
+ const swing=Math.sin(st.time*8)
+ v.getObjectByName('arm_r')!.rotation.x=st.open?-.75-.2*swing:-1.15;v.getObjectByName('arm_l')!.rotation.x=st.open?-.45:-1.15
+ v.getObjectByName('leg_l')!.rotation.x=st.open?0:swing*.13*c.speed;v.getObjectByName('leg_r')!.rotation.x=-v.getObjectByName('leg_l')!.rotation.x
+ if(st.open){this.socket('gas_cylinder','gas');this.local('price_board',1.75,.75,-.15);this.local('water_jar',1.4,.1)
+ for(let i=0;i<5;i++)this.socket(i%2?'student_boy':'shopper','queue_'+i,Math.PI,Math.max(0,6+i-st.sinceOpen*1.6))}
+ for(const im of this.batches.values()){im.visible=im.count>0;if(im.visible)im.instanceMatrix.needsUpdate=true}
+ const M=MOOD.day,L=this.sun,x=Math.round(this.x*14)/14,z=Math.round(this.z*14)/14
+ this.sky.color.set(M.sky);this.sky.groundColor.set(M.ground);this.sky.intensity=M.hemiI;L.color.set(M.sun);L.intensity=M.sunI
+ L.position.set(x+M.dir[0]*120,M.dir[1]*120,z+M.dir[2]*120);L.target.position.set(x,0,z)
+ U.uTime.value=st.time;U.uFocus.value.set(x,0,z);U.uFog.value.set(this.size*1.5,this.size*2.6);U.uFogC.value.set(M.fog);U.uNight.value=M.night;U.uTint.value.fromArray(M.tint);if(st.night)setLamps(this.lamps)
+ r.render(this.scene,cam)
+ }
+}

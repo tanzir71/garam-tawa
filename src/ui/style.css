@@ -1,0 +1,18 @@
+@import './pixel.css';
+body{overflow:hidden;touch-action:none;user-select:none;background:var(--ink);color:var(--paper)}
+canvas{display:block}
+#ui,#hud,#menu,#tags{position:absolute;inset:0;pointer-events:none}
+#menu:not(:empty){display:flex;align-items:center;justify-content:center;background:#1b222680;pointer-events:auto;text-align:center}
+button,a,[data-act]{pointer-events:auto;cursor:pointer}
+.mark{z-index:100}
+.center{position:absolute;left:50%;transform:translateX(-50%);justify-content:center;white-space:nowrap}
+.tag{position:absolute;transform:translate(-50%,-100%);white-space:nowrap}
+.touch{display:none}
+.btn:hover,.btn:focus-visible{outline:2px solid var(--paper)}
+.btn:active{transform:translateY(2px)}
+@media(pointer:coarse),(max-width:900px){.touch{display:flex}.desktop,[data-name=Keys]{display:none}
+[data-name="Place sign"]{left:8px!important;top:8px!important}
+[data-name="Chart window"]{right:8px!important;bottom:32px!important;transform:scale(.7);transform-origin:bottom right}
+[data-name="Cash tin"]{right:8px!important;top:8px!important}
+.mark{right:12px;bottom:6px}}
+

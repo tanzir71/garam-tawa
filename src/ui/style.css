@@ -15,4 +15,17 @@ button,a,[data-act]{pointer-events:auto;cursor:pointer}
 [data-name="Chart window"]{right:8px!important;bottom:32px!important;transform:scale(.7);transform-origin:bottom right}
 [data-name="Cash tin"]{right:8px!important;top:8px!important}
 .mark{right:12px;bottom:6px}}
+#menu[data-page=title]{justify-content:flex-start;background:transparent;text-align:left}
+.titleSide{height:100%;padding:clamp(24px,5vw,72px);background:var(--ink);justify-content:center;align-items:start;overflow:auto}
+.titleSide .btn{width:260px;justify-content:flex-start}
+.card{min-width:min(360px,90vw);max-width:min(96vw,560px);max-height:calc(100dvh - 64px);overflow:auto;text-align:left}
+.card>.btn{align-self:flex-start}
+.card>*{flex-shrink:0}
+.wrap{flex-wrap:wrap}
+[data-id],[data-dish]{pointer-events:auto;cursor:pointer}
+@media(max-width:1260px){[data-name=Stock]{bottom:148px!important}[data-name=Stove]{bottom:148px!important}}
+@media(max-width:960px){.actions{top:83px!important;left:12px;transform:none}
+[data-name=Stock]{display:none}[data-name=Stove]{bottom:138px!important}
+.titleSide{padding:16px;gap:8px}
+[data-name=Tawa]{bottom:28px!important}}
 

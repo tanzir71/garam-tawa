@@ -3,7 +3,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {U,G,C,MOOD,propMat,setLamps} from './look'
 import {terrain,dress,type Item} from './terrain'
-import {Street,Body,rad,angle,dist} from '../sim/street'
+import {Game} from '../sim/game'
+import {Body,rad,angle,dist} from '../sim/street'
 import {T} from '../tuning'
 const point=new THREE.Vector3(),dummy=new THREE.Object3D()
 export class View {
@@ -14,7 +15,9 @@ export class View {
  batches=new Map<string,THREE.InstancedMesh>();items:Item[]=[];near:Item[]=[];lamps:number[][]=[]
  cart!:THREE.Group;vendor!:THREE.Group;rails!:THREE.Mesh
  x=0;z=0;cx=Infinity;cz=Infinity;ox=0;oz=0;size=T.pushViewM;aspect=1
- constructor(public street:Street){
+ steam=new THREE.InstancedMesh(new THREE.PlaneGeometry(.18,.18),new THREE.MeshBasicMaterial({color:0xf3eedf,transparent:true,opacity:.42,depthWrite:false,side:THREE.DoubleSide}),12)
+ constructor(public street:Game){
+ this.scene.add(this.steam);this.steam.frustumCulled=false
  const r=this.renderer,L=this.sun
  r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap
  document.body.prepend(r.domElement);this.resize();window.addEventListener('resize',()=>this.resize())
@@ -88,7 +91,7 @@ export class View {
  for(const b of st.vehicles)this.body(b,t)
  for(const p of st.people)this.body(p,t)
  for(let i=0;i<this.chalk.length;i++)this.chalk[i].visible=!st.open&&dist(st.w.city.pitches[i],c)<T.chalkRangeM
- const cart=this.cart,ry=c.pyaw+angle(c.yaw-c.pyaw)*t
+ this.steam.count=0;const cart=this.cart,ry=c.pyaw+angle(c.yaw-c.pyaw)*t
  cart.position.set(c.px+(c.x-c.px)*t,.06*Math.sin(st.kerb*Math.PI/T.kerbSeconds),c.pz+(c.z-c.pz)*t);cart.rotation.y=ry
  for(const o of cart.children[0].children)if(o instanceof THREE.Mesh)o.visible=o.name==='base'||(st.open?o.name!=='packed'&&o.name!=='tarp'&&(o.name!=='lights'||st.night):o.name==='packed')
  const v=this.vendor;v.position.copy(cart.getObjectByName(st.open?'vendor':'handles')!.position);if(!st.open)v.position.z-=.25;v.position.applyAxisAngle(THREE.Object3D.DEFAULT_UP,ry).add(cart.position);v.rotation.y=ry
@@ -96,7 +99,14 @@ export class View {
  v.getObjectByName('arm_r')!.rotation.x=st.open?-.75-.2*swing:-1.15;v.getObjectByName('arm_l')!.rotation.x=st.open?-.45:-1.15
  v.getObjectByName('leg_l')!.rotation.x=st.open?0:swing*.13*c.speed;v.getObjectByName('leg_r')!.rotation.x=-v.getObjectByName('leg_l')!.rotation.x
  if(st.open){this.socket('gas_cylinder','gas');this.local('price_board',1.75,.75,-.15);this.local('water_jar',1.4,.1)
- for(let i=0;i<5;i++)this.socket(i%2?'student_boy':'shopper','queue_'+i,Math.PI,Math.max(0,6+i-st.sinceOpen*1.6))}
+ if(st.active){
+ for(const o of st.state.queue)this.socket(o.who,'queue_'+o.spot,Math.PI,Math.max(0,1.5-o.wait)*2)
+ for(let i=0;i<st.state.eaters.length;i++)this.local(st.state.eaters[i].who,-2.7-(i>>1),1+i%2,Math.PI*.7)
+ let slot=0;for(const it of st.k.items){this.socket(it.dish==='roll'?it.step?'egg_paratha':'paratha':it.dish==='chow'?'wok_noodles':'bhaji_pan','slot_'+(slot++%6))}
+ if(st.k.pot)this.socket('bhaji_pan','slot_'+(slot%6))
+ if(slot||st.k.pot){for(let i=0;i<12;i++){const f=(st.time*.55+i/12)%1;dummy.position.copy(cart.getObjectByName('smoke')!.position).applyAxisAngle(THREE.Object3D.DEFAULT_UP,ry).add(cart.position);dummy.position.y+=f*2;dummy.position.x+=Math.sin(i*47+st.time)*f*.5;dummy.quaternion.copy(cam.quaternion);dummy.scale.setScalar(Math.sin(f*Math.PI));dummy.updateMatrix();this.steam.setMatrixAt(this.steam.count++,dummy.matrix)}
+ this.steam.instanceMatrix.needsUpdate=true}}
+ else for(let i=0;i<4;i++)this.socket(i%2?'student_boy':'shopper','queue_'+i,Math.PI)}
  for(const im of this.batches.values()){im.visible=im.count>0;if(im.visible)im.instanceMatrix.needsUpdate=true}
  const M=MOOD.day,L=this.sun,x=Math.round(this.x*14)/14,z=Math.round(this.z*14)/14
  this.sky.color.set(M.sky);this.sky.groundColor.set(M.ground);this.sky.intensity=M.hemiI;L.color.set(M.sun);L.intensity=M.sunI

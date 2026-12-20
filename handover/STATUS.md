@@ -10,3 +10,9 @@ Simplifications so far include basic lane following, approximate walker avoidanc
 
 Next up is the cooking reference, evening sales and full resume.
 
+
+## 2 · Cook and sell at the cart
+
+Played the supplied tawa page first. Two dishes can request input almost together and the early hint vanishes quickly. Kept the timing, extended the hint and made Space start the first waiting order on an empty griddle. Ported the mission dependencies together since cooking uses the generator and ledger. The fixed 16–19 shift includes three recipes, orders, tips, gas, stock, pause, receipts, past runs, two autosave slots and a full mid-shift resume. Queue members use the cart sockets. For now eating and approach poses are simple. Build and play check passed.
+
+Next up is the planning board, van and monthly settlement.

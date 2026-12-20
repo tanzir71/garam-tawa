@@ -1,3 +1,4 @@
+import {UPGRADES} from '../tuning'
 import {reasons} from '../jobs/generator'
 import {edge} from '../sim/events'
 import {weather,REASON} from '../tuning'
@@ -30,10 +31,11 @@ const events:Record<string,string>={dark:'Power cut',round:'Yellow line round',r
 function planning(g:Game){
  const s=g.state,r=s?.run as Game['run'],w=g.w.city,district=(id:string)=>w.districts.find(d=>d.id===id)!.name
  const page=g.page
+ if(page==='workshop')return card('Workshop',row('In the tin',amount(r.money))+Object.entries(UPGRADES).sort((a,b)=>a[1].cost-b[1].cost).map(([id,u])=>`<div class="row sp g12">${body(u.does)}${r.own.includes(id)?title('Fitted','teal'):r.money>=u.cost?btn('part:'+id,'Fit · '+u.cost,'ink'):amount(u.cost)}</div>`).join('')+rule+main('next','Next day'))
  if(page==='setup')return card('New run',title('Choose your spot')+wrap(w.districts.map((d,i)=>pick('home:'+i*4,d.name,i*4===g.newHome)).join(''))+rule+title('First season')+wrap(SEASONS.map(a=>pick('season:'+a,a,g.newSeason===a)).join(''))+wrap(['vendor','vendor_woman'].map((a,i)=>pick('who:'+a,i?'Cotton sari':'Lungi and gamcha',g.who===a)).join(''))+wrap(main('begin','Morning board')+btn('title','Back')))
  if(page==='chart'){
  const p=g.at
- return `<div class="row g8 chart"><div class="city">${w.pitches.map(a=>`<button aria-label="${a.name}" class="pin ${a.id===p.id?'selected':''}" data-act="site:${a.id}" style="left:${100*(a.x+400)/890}%;top:${100*(a.z+790)/1870}%"></button>`).join('')}</div>${card('City chart',wrap(w.districts.map((d,i)=>pick('site:'+4*i,d.name,d.id===p.district)).join(''))+rule+wrap(w.pitches.filter(a=>a.district===p.district).map(a=>pick('site:'+a.id,a.name,a.id===p.id)).join(''))+row(p.name,g.metres+' m from home')+(g.metres?row('Van fare',amount(g.fare)):'')+wrap((s.from==='title'?'':main('choose',s.from==='play'?'Set destination':'Plan here'))+btn('back','Back')))}</div>`}
+ return `<div class="row g8 chart"><div class="city">${w.pitches.map(a=>`<button aria-label="${a.name}" class="pin ${a.id===p.id?'selected':''}" data-act="site:${a.id}" style="left:${100*(a.x+400)/890}%;top:${100*(a.z+790)/1870}%"></button>`).join('')}</div>${card('City chart',wrap(w.districts.map((d,i)=>pick('site:'+4*i,d.name,d.id===p.district)).join(''))+rule+wrap(w.pitches.filter(a=>a.district===p.district).map(a=>pick('site:'+a.id,a.name,a.id===p.id)).join(''))+row(p.name,g.metres+' m from home')+row('Name here',(r.name[p.district]??1).toFixed(2)+' / 5')+(g.metres?row('Van fare',amount(g.fare)):'')+wrap((s.from==='title'?'':main('choose',s.from==='play'?'Set destination':'Plan here'))+btn('back','Back')))}</div>`}
  if(page==='board'){
  const p=g.plan
  const choices=s.plans.map((a,i)=>`<button data-act="plan:${i}" class="choice p-${i===s.selection?'teal':'line'} col g4">${title((a.big?BIG[a.type].name:['Calm','Fair','Bold','Your plan'][i])+' · '+district(a.district))}<span class="row g8">${body(w.pitches[a.pitch].name+' · '+a.hours.map(clock).join(' – '))}${body('Est.')}${amount(a.est!.take)}</span></button>`).join('')
@@ -50,7 +52,7 @@ function planning(g:Game){
  return card('Running out',title(portions(r,d)+' left · '+dishName[d])+(g.helper&&r.money>=g.quote(d)?btn('send:'+d,'Send for 10 · '+g.quote(d)+' · 40 s','teal'):'')+wrap(main('raise','Mark up')+btn('rub:'+d,'Rub off')+btn('q','Keep price')))}
  if(page==='late')return card(clock(r.hour)+' · Stay on?',row('People this hour',Math.round(crowdAt(s.day,r.plan.district,r.hour)))+row('Gas left',Math.floor(r.gas)+'%')+row('Legs',Math.floor(r.legs))+wrap(main('e','One more hour')+btn('close','Close up')))
  if(page==='month'){const m=s.receipt!.month!
- return card(m.ok?'Month paid':'A short month',row('Goal',amount(m.due))+row('Earned',amount(m.earned))+row(m.ok?'Left over':'Short',amount(m.ok?m.spare:m.short))+row('Marks left',r.marks)+(r.over?main('end','Count the run'):main('next','Next month')))}
+ return card(m.ok?'Month paid':'A short month',row('Goal',amount(m.due))+row('Earned',amount(m.earned))+row(m.ok?'Left over':'Short',amount(m.ok?m.spare:m.short))+row('Marks left',r.marks)+(r.over?main('end','Count the run'):wrap(main('next','Next month')+btn('workshop','Workshop'))))}
  if(page==='end')return card('Garam Tawa',money(r.earned,'head')+row('Months paid',r.stats.months)+row('Plates sold',r.stats.plates)+row('Perfect plates',r.stats.perfect)+row('Best streak','×'+r.stats.bestStreak)+body('Seed '+r.seed)+main('title','Title screen'))
  return ''
 }
@@ -68,15 +70,17 @@ export function screen(g:Game){
  if(page==='past')return card('Past runs',(g.saves.runs().map((r,i)=>wrap(money(r.score)+body(r.days+' days')+btn('replay:'+i,'Replay this seed','ink'))).join('')||body('Finished runs will appear here.'))+btn('title','Back','ink'))
  if(page==='pause')return card('Paused',row('Day '+(s.run.day+1),'Tin '+s.run.money)+body('1 Roll · 2 Chowmein · 3 Pav bhaji')+body('Space to cook · F for flame · C for cha')+main('continue','Continue')+btn('round','Yellow line round · '+(g.roundEnabled?'On':'Off'),'ink')+wrap(btn('close','Count the tin')+btn('title','Save and quit')))
  if(page==='receipt'){const {today:t,profit}=s.receipt!
- return card('Day '+s.run.day+' · Counting the tin',money(profit,'head')+row(t.plates+' plates sold',t.sales)+row('Tips',t.tips)+row('Spent',t.spent)+row('Thrown away',t.waste)+row('Burnt',t.burnt)+row('Left without buying',t.walked)+rule+(s.receipt!.month?main('month','Settle the month'):main('next','Next day')))}
+ return card('Day '+s.run.day+' · Counting the tin',money(profit,'head')+row(t.plates+' plates sold',t.sales)+row('Tips',t.tips)+row('Spent',t.spent)+row('Thrown away',t.waste)+row('Burnt',t.burnt)+row('Left without buying',t.walked)+rule+(s.receipt!.month?main('month','Settle the month'):wrap(main('next','Next day')+btn('workshop','Workshop'))))}
  return planning(g)}
 const ICON={roll:'roll',chow:'chowmein',bhaji:'pav_bhaji'}
 const FACE={roll:['paratha','egg_paratha','egg_paratha'],chow:['wok_noodles','wok_noodles','wok_noodles'],bhaji:['bhaji_pan','bhaji_pan','bhaji_pan','bhaji_pan']}
 export function strip(g:Game){
  const k=g.k,items=k.items.map(i=>{const m=K.moment(k,i,g.hands)
  return {id:String(i.id),s:FACE[i.dish][i.step],t:m.state==='cooking'?Math.min(.99,m.t/m.ready):1.2,act:m.act[0].toUpperCase()+m.act.slice(1),state:m.state==='late'?'late':''}})
+ const extra=k.items.some(it=>it.onWok)?1:0
+ k.items.forEach((it,i)=>{if(it.onWok)Object.assign(items[i],{w:1})})
  const pot=k.pot?[{id:'pot',s:'bhaji_pan',n:k.pot.plates,...(K.potState(k)==='catching'?{t:1.2,act:'Stir',state:'late'}:{})}]:[]
- return tawa([...items,...pot],{shelf:k.ready.map(p=>ICON[p.dish]),out:dishes.map((d,i)=>portions(g.run,d)<1?i:-1),places:k.places})
+ return tawa([...items,...pot],{shelf:k.ready.map(p=>ICON[p.dish]),out:dishes.map((d,i)=>portions(g.run,d)<1?i:-1),places:k.places+extra})
 }
 export function overlay(g:Game,v:View){
  const s=g.state,r=g.run,c=g.cart,p=g.pitch,d=g.open?g.w.city.districts.find(q=>q.id===p.district)!:g.district,target=g.w.city.pitches[g.target],close=dist(c,p)<=T.pitchRangeM
@@ -84,6 +88,7 @@ export function overlay(g:Game,v:View){
  let html=place(d.name,time+' · '+(close?p.name:target.name+' '+Math.round(dist(c,target))+' m'),d.bn)+till({today:r.today.sales+r.today.tips,streak:r.streak.toFixed(2),month:{have:r.money,goal:goal(r),left:daysLeft(r)}})
  let over=''
  html+=`<div class="center row g4 actions" style="top:20px">${btn('escape','Pause','ink')+(g.open?btn('q','Prices','ink')+btn('c','Cha','ink'):btn('m','Chart','ink'))}${close?btn('e',g.open?'E · Pack up':'E · Raise canopy',g.open?'ink':'mustard'):''}</div>`
+ if(s.speech>0)html+=put('Regular','paper',[2,6],'left:20px;top:178px;max-width:min(340px,45vw)',body(s.dialog))
  const f=s.fx
  const trouble=f.closed?title((f.signal==='round'?'Tidying':'Resetting canopy')+' · '+Math.ceil(f.closed)+' s'):g.gusting&&!f.held?btn(' ','Space · Hold canopy','red'):f.warning?wrap(title((f.warning>10?'Whistle':'Two stalls away')+' · '+Math.ceil(f.warning)+' s')+body(edge(g)>weather.lineM?'Outside':'Inside')+btn('s',f.pulling?'Pulling':'S · Pull in')+(r.own.includes('stools')&&!f.stacked?btn('x','X · Stack'):'')):body([g.dark?'Power cut':'',g.flood?'Flood':g.wet?s.day.sky:'',g.rival&&g.open?'Next door · Rolls 36':'',g.change?'Big notes take longer':''].filter(Boolean).join(' · '))
  if(f.closed||g.gusting||f.warning||g.wet||g.dark||g.flood||g.rival&&g.open||g.change)html+=put('Street news','ink',[2,6],'top:76px;left:50%;transform:translateX(-50%);white-space:nowrap',trouble)

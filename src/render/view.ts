@@ -15,7 +15,7 @@ export class View {
  sun=new THREE.DirectionalLight();sky=new THREE.HemisphereLight()
  loader=new GLTFLoader();files:Record<string,string>={};loading=new Map<string,Promise<THREE.Group>>()
  batches=new Map<string,THREE.InstancedMesh>();items:Item[]=[];near:Item[]=[];lamps:number[][]=[]
- cart!:THREE.Group;vendor!:THREE.Group;rails!:THREE.Mesh
+ woman!:THREE.Group;cart!:THREE.Group;vendor!:THREE.Group;rails!:THREE.Mesh
  x=0;z=0;cx=Infinity;cz=Infinity;ox=0;oz=0;size=T.pushViewM;aspect=1
  rain=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#dfe9ea',transparent:true,opacity:.42}))
  line=new THREE.Mesh(new THREE.PlaneGeometry(5,.12).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xf3eedf,transparent:true,opacity:.75}))
@@ -41,21 +41,49 @@ export class View {
  scene.updateMatrixWorld(true)
  const geos:THREE.BufferGeometry[]=[]
  scene.traverse(o=>{if(o instanceof THREE.Mesh){o.material=propMat;o.castShadow=o.receiveShadow=true
- if(model!=='cart')geos.push(o.geometry.clone().applyMatrix4(o.matrixWorld))}})
+ if(model==='howrah_bridge'&&o.name==='near'){const im=new THREE.InstancedMesh(o.geometry.clone().applyMatrix4(o.matrixWorld),propMat,1);im.frustumCulled=false;im.count=0;this.batches.set('near',im);this.scene.add(im)}
+ else if(model!=='cart')geos.push(o.geometry.clone().applyMatrix4(o.matrixWorld))}})
  if(geos.length){const g=geos.length===1?geos[0]:mergeGeometries(geos)
  const im=new THREE.InstancedMesh(g,propMat,160);im.frustumCulled=false;im.count=0;im.castShadow=im.receiveShadow=true;im.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
  this.batches.set(model,im);this.scene.add(im)}
  return scene})
  this.loading.set(model,pending);return pending}
- async init(){
+ hardware(){
+ const part=(name:string,geo:THREE.BufferGeometry,color:string)=>{
+ const colors=new Float32Array(geo.getAttribute('position').count*3),t=C(color)
+ for(let i=0;i<colors.length;i+=3)t.toArray(colors,i)
+ geo.setAttribute('color',new THREE.BufferAttribute(colors,3))
+ const im=new THREE.InstancedMesh(geo,propMat,8);im.frustumCulled=false;im.castShadow=im.receiveShadow=true;im.count=0;this.scene.add(im);this.batches.set(name,im)}
+ part('icebox',new THREE.BoxGeometry(.86,.7,.65),'#5FA9CC')
+ part('lid',new THREE.BoxGeometry(.9,.09,.7),'#F3EEDF')
+ part('speaker',new THREE.BoxGeometry(.24,.36,.18),'#343F45')
+ part('light',new THREE.BoxGeometry(.7,.12,.18),'#F3EEDF')
+ part('tyre',new THREE.CylinderGeometry(.38,.38,.2,12).rotateZ(Math.PI/2),'#343F45')
+ part('hub',new THREE.CylinderGeometry(.24,.24,.22,12).rotateZ(Math.PI/2),'#AFB8B6')
+ part('ball',new THREE.IcosahedronGeometry(.17),'#F3EEDF')
+ part('clip',new THREE.BoxGeometry(.25,.35,.04),'#D3C9AB')
+ }
+ fittings(){
+ const st=this.street,o=st.run.own,cart=this.cart
+ if(o.includes('wheels'))for(const a of [-.78,.78]){this.local('tyre',a,0,0,.38);this.local('hub',a,0,0,.38)}
+ if(!st.open)return
+ if(o.includes('icebox')){this.local('icebox',-1.6,.2,0,.36);this.local('lid',-1.6,.2,0,.73)}
+ if(o.includes('lamp'))this.socket('light','lamp')
+ if(o.includes('qr'))this.local('speaker',.82,.32,0,1.72)
+ if(o.includes('stools'))for(let i=0;i<4;i++)this.local('stool',st.state.fx.stacked?-2:2.8+i*.85,1,0,st.state.fx.stacked?i*.38:0)
+ cart.getObjectByName('tawa')!.scale.set(o.includes('tawa')?1.3:1,1,o.includes('tawa')?1.25:1)
+ cart.getObjectByName('wok')!.visible=o.includes('burner')
+ if(o.includes('tarp')&&!st.wet)this.local('lid',0,-.8,0,2.3,1.6)
+ }
+ async init(){this.hardware();
  const kit:{name:string;file:string}[]=await (await fetch('./models/manifest.json')).json()
  for(const m of kit)this.files[m.name]=m.file
  this.recenter()
- const names=new Set(['cart','vendor','price_board','water_jar','gas_cylinder','student_boy','shopper','tram'])
+ const names=new Set(['cart','vendor','vendor_woman','price_board','water_jar','gas_cylinder','student_boy','shopper','tram'])
  for(const p of [...this.street.people,...this.street.vehicles])names.add(p.model)
  for(const p of this.near)if(dist(p,this.street.cart)<38)names.add(p.model)
  await Promise.all([...names].map(n=>this.load(n)))
- this.cart=await this.load('cart');this.vendor=await this.load('vendor');this.scene.add(this.cart,this.vendor)
+ this.cart=await this.load('cart');this.vendor=await this.load('vendor');this.woman=await this.load('vendor_woman');this.scene.add(this.cart,this.vendor,this.woman)
  const chalk=new THREE.Group()
  for(let j=0;j<4;j++){const bar=new THREE.Mesh(new THREE.PlaneGeometry(j%2?2.7:3.8,.14).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xf3eedf}));bar.rotation.y=j*Math.PI/2;bar.position.set(Math.sin(bar.rotation.y)*1.85,.035,Math.cos(bar.rotation.y)*1.3);chalk.add(bar)}
  for(const p of this.street.w.city.pitches){const o=chalk.clone();o.position.set(p.x,0,p.z);o.rotation.y=p.face*rad;this.chalk.push(o);this.scene.add(o)}
@@ -90,10 +118,11 @@ export class View {
  if(st.rival){this.local('rival_cart',6,0);this.local('rival',6,-1)}
  if(st.roundEnabled&&(f.warning||f.inspection)){
  this.line.visible=true;this.line.rotation.y=this.cart.rotation.y;this.line.position.set(0,.055,edge(st)-1.2).applyAxisAngle(THREE.Object3D.DEFAULT_UP,this.cart.rotation.y).add(this.cart.position)
- this.local('clerk',-2-f.warning*.62,2,Math.PI/2)}
+ this.local('clerk',-2-f.warning*.62,2,Math.PI/2);this.local('clip',-1.6-f.warning*.62,2.2,Math.PI/2,1.1)}
  if(st.helper)this.socket('helper','helper',.5)
  if(!st.big)return
  const job=st.run.plan.type
+ if(job==='match_night'){const x=Math.sin(st.time)*4;this.local('ball',x,7,0,.2+.35*Math.abs(Math.sin(st.time*4)));this.local('football_fan',x-1,7,Math.PI/2);this.local('football_fan',x+1,7,-Math.PI/2)}
  if(st.festival){this.local('pandal',-12,8,.8);this.local('dhaki',-7,4);this.local('dhaki',-6,4)}
  if(st.festival||job==='wedding'){this.local('string_lights',-6,2);this.local('string_lights',5,4);if(!st.festival)this.local('flower_stall',-8,1)}
  if(job==='book_fair')for(let i=-2;i<=2;i++)if(i)this.local('book_stall',i*4,1)
@@ -117,8 +146,17 @@ export class View {
  cam.top=this.size/2;cam.bottom=-cam.top;cam.right=cam.top*this.aspect;cam.left=-cam.right;cam.updateProjectionMatrix()
  cam.position.set(this.x+86,86,this.z+86);cam.lookAt(this.x,0,this.z);cam.updateMatrixWorld()
  for(const im of this.batches.values())im.count=0
- for(const a of this.near)if(this.visible(a.x,a.z,10))this.add(a.model,a.x,a.z,a.yaw,a.s,a.sy)
- if(!st.festival)for(const b of st.vehicles)this.body(b,t)
+ for(const a of this.near)if(this.visible(a.x,a.z,a.model==='howrah_bridge'?50:10)){
+ this.add(a.model,a.x,a.z,a.yaw,a.s,a.sy)
+ if(a.model==='howrah_bridge'&&dist(a,c)>26&&this.batches.has('near'))this.add('near',a.x,a.z,a.yaw)
+ if(a.model==='trident_lamp'){
+ const n=hash(a.x,a.z)
+ if(n<.26)this.add('cat',a.x+.4,a.z,st.time*.08)
+ if(n>.65)this.add('crow',a.x+Math.sin(st.time+n),a.z+1,st.time,.95,.95,Math.max(0,Math.sin(st.time*3)*.15))
+ }}
+ if(c.x<0)for(let z=Math.floor((c.z-50)/27)*27;z<c.z+50;z+=27){
+ for(let x=Math.round(c.x)-52;x<c.x+52;x+=4){const Z=z+6*Math.sin(st.time*.15+x);if(st.w.kindAt(x,Z)===3&&st.w.kindAt(x+7,Z)===3){this.add('river_boat',x+3,Z,.2,1,1,-1.05);break}}}
+ if(!st.festival)for(const b of st.vehicles){this.body(b,t);if(b.model.startsWith('hand_'))this.add('puller',b.x+Math.sin(b.yaw)*1.5,b.z+Math.cos(b.yaw)*1.5,b.yaw)}
  for(const p of st.people){this.body(p,t);if(st.wet&&this.visible(p.x,p.z)&&hash(p.lane,2)<.65)this.add('umbrella_black',p.x,p.z,p.yaw,1,1,2.05)}
  for(let i=0;i<this.chalk.length;i++)this.chalk[i].visible=!st.open&&dist(st.w.city.pitches[i],c)<T.chalkRangeM
  this.line.visible=false;this.steam.count=0;const cart=this.cart,ry=c.pyaw+angle(c.yaw-c.pyaw)*t
@@ -126,11 +164,11 @@ export class View {
  for(const o of cart.children[0].children)if(o instanceof THREE.Mesh)o.visible=o.name==='base'||(st.open?o.name!=='packed'&&o.name!=='tarp'&&(o.name!=='lights'||st.night):o.name==='packed')
  if(st.open&&st.active&&st.wet&&st.run.own.includes('tarp')){cart.getObjectByName('tarp')!.visible=true;cart.getObjectByName('canopy')!.visible=false}
  if(st.gusting)for(const [name,im] of this.batches)if(name==='rain_tree'||name==='banyan'){for(let i=0;i<im.count;i++){im.getMatrixAt(i,dummy.matrix);dummy.matrix.elements[4]+=.18*Math.sin(st.time*5);im.setMatrixAt(i,dummy.matrix)}}
- const v=this.vendor;cart.visible=v.visible=!st.active||!st.state.ride;if(!cart.visible)this.add('cycle_van',c.x,c.z,ry);v.position.copy(cart.getObjectByName(st.open?'vendor':'handles')!.position);if(!st.open)v.position.z-=.25;v.position.applyAxisAngle(THREE.Object3D.DEFAULT_UP,ry).add(cart.position);v.rotation.y=ry
+ this.woman.visible=this.vendor.visible=false;const v=st.active&&st.run.who==='vendor_woman'?this.woman:this.vendor;cart.visible=v.visible=!st.active||!st.state.ride;if(!cart.visible)this.add('cycle_van',c.x,c.z,ry);v.position.copy(cart.getObjectByName(st.open?'vendor':'handles')!.position);if(!st.open)v.position.z-=.25;v.position.applyAxisAngle(THREE.Object3D.DEFAULT_UP,ry).add(cart.position);v.rotation.y=ry
  const swing=Math.sin(st.time*8)
  v.getObjectByName('arm_r')!.rotation.x=st.open?-.75-.2*swing:-1.15;v.getObjectByName('arm_l')!.rotation.x=st.open?-.45:-1.15
  v.getObjectByName('leg_l')!.rotation.x=st.open?0:swing*.13*c.speed;v.getObjectByName('leg_r')!.rotation.x=-v.getObjectByName('leg_l')!.rotation.x
- if(st.open){this.socket('gas_cylinder','gas');this.local('price_board',1.75,.75,-.15);this.local('water_jar',1.4,.1)
+ if(st.active)this.fittings();if(st.open){if(st.night||st.active&&st.state.queue.some(o=>o.regular==='sen'))this.local('street_dog',-.1,-.1);this.socket('gas_cylinder','gas');this.local('price_board',1.75,.75,-.15);this.local('water_jar',1.4,.1)
  if(st.active){this.event()
  for(const o of st.state.queue)this.socket(o.who,'queue_'+o.spot,Math.PI,Math.max(0,1.5-o.wait)*2)
  for(let i=0;i<st.state.eaters.length;i++)this.local(st.state.eaters[i].who,-2.7-(i>>1),1+i%2,Math.PI*.7)

@@ -34,3 +34,9 @@ Next up is weather, street events, optional rounds and the rival.
 The seeded weather now changes ground, visibility, canopy, umbrella crowd and speed. Power cuts leave a pool of light at the cart. Added the cheaper stall and a perfect-plate recovery, price reasons, alerts, gusts, change delays, rising prices, a chalk edge and one invented clerk with a 20-second warning. The round defaults off and has a Pause switch. The round and gust interruptions freeze cooking, protecting food during the time penalty. Build and the price board play check passed.
 
 Next up is workshop, regulars and district details.
+
+## 6 · Fit cart parts and meet six regulars across the seasons
+
+Added the workshop, visible fittings, eight griddle slots and a separate wok with upgrades. The six regulars visit home at their supplied hours. Good service advances each story. The chart shows reputation by district. Added line 25, landmarks, boats, animals and hand-pulled traffic. Seasons affect the market day, customers, fatigue and spoilage. Landmark positions, animals and match play are simplified. The build and opening the workshop from a shift passed.
+
+Next up is sound, accessibility, phone controls, share cards, offline play and detail levels.

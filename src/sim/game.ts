@@ -1,3 +1,4 @@
+import {REGULARS} from '../jobs/regulars'
 import {events,conditions} from './events'
 import {weather} from '../tuning'
 import {HELPER,SHOP} from '../tuning'
@@ -14,8 +15,8 @@ import {newSeed} from '../jobs/rng'
 import {makeSaves,autosave} from '../jobs/save'
 import {BOARD,DAY,DISH,T} from '../tuning'
 export const dishes:K.Dish[]=['roll','chow','bhaji']
-type Customer=Person&{spot:number,left:number,wait:number}
-function fresh(){return {fx:conditions(),hire:false,call:0,errand:0,cargo:{} as Record<string,number>,orderFirst:true,selection:0,chosen:0,from:'board',basket:{} as Record<string,number>,refill:false,price:0,off:[] as K.Dish[],warned:[] as K.Dish[],low:'roll' as K.Dish,ride:null as {points:{x:number,z:number}[],time:number,all:number,index:number}|null,setup:0,clock:0,k:K.newKitchen(),queue:[] as Customer[],line:[] as Person[],eaters:[] as {who:string,left:number}[],open:false,screen:'play',receipt:null as ReturnType<typeof act.close>|null}}
+type Customer=Person&{regular?:string}&{spot:number,left:number,wait:number}
+function fresh(){return {dialog:'',speech:0,visited:[] as string[],fx:conditions(),hire:false,call:0,errand:0,cargo:{} as Record<string,number>,orderFirst:true,selection:0,chosen:0,from:'board',basket:{} as Record<string,number>,refill:false,price:0,off:[] as K.Dish[],warned:[] as K.Dish[],low:'roll' as K.Dish,ride:null as {points:{x:number,z:number}[],time:number,all:number,index:number}|null,setup:0,clock:0,k:K.newKitchen(),queue:[] as Customer[],line:[] as Person[],eaters:[] as {who:string,left:number}[],open:false,screen:'play',receipt:null as ReturnType<typeof act.close>|null}}
 type Session=ReturnType<typeof fresh>&{run:Run;day:Day;plans:Plan[]}
 export class Game extends Street{
  saves=makeSaves<Session,{round:boolean}>()
@@ -87,7 +88,7 @@ export class Game extends Street{
  r.helper=s.hire;act.begin(r,structuredClone(this.plan));const run=this.run
  for(const [i,n] of Object.entries(s.basket))act.buy(run,s.day,i,n)
  if(s.refill)act.refill(run)
- this.restore();this.target=this.at.id
+ s.k=K.newKitchen({burner:r.own.includes('burner'),places:r.own.includes('tawa')?8:6});this.restore();this.target=this.at.id
  const travel=van?act.move(run,this.target,this.metres,true):this.metres/(T.pushMps*(this.wheels?T.wheelsFactor:1))
  const t=Math.max(4,run.hour-.25-travel/DAY.hourS)
  run.hour=Math.floor(t);s.clock=(t-run.hour)*DAY.hourS
@@ -108,7 +109,12 @@ export class Game extends Street{
  
  customers(){const r=this.run,p=this.w.city.pitches[r.pitch],day=this.state.day,h=r.hour
  const rate=(this.rival&&this.state.fx.rivalPerfect>=3?1.25:1)*crowdAt(day,p.district,h,r.pitch===this.plan.pitch?r.plan.crowd:1)*pull(day,r,p.district,h,BOARD[r.board.roll])
- this.state.line=arrivals(r,day,p,h).filter(c=>c.u<rate*(c.at-this.state.clock<this.state.call?1+HELPER.callPull:1)/30&&c.at>=this.state.clock)}
+ this.state.line=arrivals(r,day,p,h).filter(c=>c.u<rate*(c.at-this.state.clock<this.state.call?1+HELPER.callPull:1)/30&&c.at>=this.state.clock)
+ if(r.pitch===r.home)for(const person of REGULARS){
+ if(person.hour!==h||this.state.visited.includes(person.id))continue
+ const n=person.likes.n??1
+ this.state.line.push({id:person.id,who:person.who,at:Math.max(this.state.clock+1,3+n),u:0,n,dish:person.likes.dish as K.Dish,chicken:false,ceiling:1.1,patienceS:60,pays:'exact',odd:.5})}
+ this.state.line.sort((a,b)=>a.at-b.at)}
  pop(str:string){this.notice=str;this.popTime=1.2}
  cook(d:K.Dish){if(this.state.off.includes(d))return this.pop("Off the board");if(!canMake(this.run,d))return this.pop('Out of stock or gas')
  if(!K.start(this.k,d))this.pop('No room on the tawa')}
@@ -126,7 +132,9 @@ export class Game extends Street{
  const why=reasons(s.day,r,d,r.hour,portions(r,c.dish),r.plan)
  if(!buys(c,BOARD[r.board[c.dish]],why.total)){act.walked(r,d,'price');this.pop('Too dear');continue}
  let spot=0;while(s.queue.some(o=>o.spot===spot))spot++
- s.queue.push({...c,spot,wait:0,left:c.n})}
+ const reg=REGULARS.find(a=>a.id===c.id)
+ if(reg){s.dialog=reg.name+' · '+reg.lines[(r.regulars[reg.id]??0)%reg.lines.length];s.speech=7;s.visited.push(reg.id)}
+ s.queue.push({...c,regular:reg?.id,spot,wait:0,left:c.n})}
  for(const e of K.tick(k,dt,this.hands)){
  if(e.item){act.burnt(r,e.item.dish);this.pop('Burnt')}else this.pop(e.what==='cold'?'Gone cold':'The pot dried')}
  if(s.orderFirst)this.fillOrder();for(let i=0;i<s.queue.length;i++){
@@ -134,9 +142,9 @@ export class Game extends Street{
  if(this.change&&o.pays==='note'&&o.wait<weather.changeS)continue
  while(o.left&&canMake(r,o.dish)){
  const p=K.hand(k,o.dish);if(!p)break
- if(this.rival&&p.quality==='perfect')s.fx.rivalPerfect++;const paid=act.serve(r,d,o.dish,p.quality,{chicken:o.chicken&&r.stock.chicken>=1})
+ if(this.rival&&p.quality==='perfect')s.fx.rivalPerfect++;const paid=act.serve(r,d,o.dish,p.quality,{regular:!!o.regular,chicken:o.chicken&&r.stock.chicken>=1})
  r.gas=Math.max(0,Math.min(100,r.gas-DISH[o.dish].gas*(K.FLAME[k.flame].gas-1)))
- o.left--;o.wait=Math.max(0,o.wait-8);this.pop('+'+paid+(p.quality==='perfect'?' with tip':''))}
+ o.left--;if(!o.left&&o.regular&&p.quality!=="poor")r.regulars[o.regular]=Math.min(4,(r.regulars[o.regular]??0)+1);o.wait=Math.max(0,o.wait-8);this.pop('+'+paid+(p.quality==='perfect'?' with tip':''))}
  if(!o.left||o.wait>o.patienceS){if(o.left)act.walked(r,d);else s.eaters.push({who:o.who,left:6+4*o.odd});s.queue.splice(i--,1)}}
  if(!s.orderFirst)this.fillOrder();for(let i=s.eaters.length-1;i>=0;i--)if((s.eaters[i].left-=dt)<=0)s.eaters.splice(i,1)
  }
@@ -187,6 +195,8 @@ export class Game extends Street{
  if(cmd==='replay'){const row=this.saves.runs()[+arg];this.replay={seed:row.seed,season:row.season,home:row.home,homeDistrict:this.w.city.pitches[row.home].district};this.page='replace';return}
  if(key==='resume'){this.resume();return}
  if(key==='continue'||key==='escape'&&this.page==='pause'){this.count=3;this.go('play');return}
+ if(key==='workshop'){this.go('workshop');return}
+ if(cmd==='part'){if(act.own(this.run,arg))this.save();return}
  if(key==='next'){this.morning(this.run);return}
  if(key==='close'){this.close();return}
  if(!this.playing)return
@@ -213,7 +223,7 @@ export class Game extends Street{
  if(this.count){this.count=Math.max(0,this.count-dt);return}
  if(!this.playing)return
  const r=this.run,s=this.state
- events(this,dt);this.big=r.plan.big&&r.pitch===s.plans[s.selection].pitch&&this.open;this.festival=this.big&&r.plan.type==='puja_night'
+ s.speech-=dt;events(this,dt);this.big=r.plan.big&&r.pitch===s.plans[s.selection].pitch&&this.open;this.festival=this.big&&r.plan.type==='puja_night'
  if(s.call>0)s.call=Math.max(0,s.call-dt)
  if(s.errand>0){s.errand=Math.max(0,s.errand-dt);if(!s.errand){for(const [i,n] of Object.entries(s.cargo))r.stock[i]+=n;this.pop('Back with stock');s.cargo={}}}
  this.tired=r.legs<LEGS.tired;this.night=this.hour>=17.5

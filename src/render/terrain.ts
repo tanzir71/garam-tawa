@@ -29,7 +29,9 @@ export interface Item {model:string;x:number;z:number;yaw:number;s:number;sy:num
 export function dress(world:World){
  const items:Item[]=[],add=(model:string,x:number,z:number,yaw:number,s=1,sy=s)=>items.push({model,x,z,yaw,s,sy})
  const hides=(x:number,z:number,h:number)=>{for(let d=2;d<h*1.41;d+=2)if(world.open(x-d*.707,z-d*.707))return true;return false}
- for(const l of world.lots)add(modelFor(l),l.x,l.z,l.ry,1,l.ring&&!l.cut?.74:1)
+ const marks:[string,number,number,number,number][]=[['howrah_bridge',-78,-380.5,74,14],['station_hall',-168,-369,110,19],['station_hall',338,-83,-80,20],['victoria_hall',-196,354,90,25],['ghat_porch',-368,190,60,12],['cinema_hall',-9,-77,60,15]]
+ for(const [model,x,z,d] of marks)add(model,x,z,d*rad)
+ for(const l of world.lots)if(!marks.some(([,x,z,,r])=>Math.hypot(l.x-x,l.z-z)<r))add(modelFor(l),l.x,l.z,l.ry,1,l.ring&&!l.cut?.74:1)
  const nearPitch=(x:number,z:number)=>world.city.pitches.some(p=>(p.x-x)**2+(p.z-z)**2<25)
  for(let x=world.x0;x<world.x0+world.w;x+=7)for(let z=world.z0;z<world.z0+world.h;z+=7){
  const r=hash(x,z,9),X=x+hash(x,z,11)*7,Z=z+hash(x,z,12)*7,k=world.kindAt(X,Z)
@@ -48,5 +50,7 @@ export function dress(world:World){
  for(const d of [-5,5]){const a=X+gz*d,b=Z-gx*d,s=world.toKerb(a,b)
  if(hash(x,z,34+d)<.65&&s<-1&&s>-2&&!nearPitch(a,b)){const model=choices[Math.floor(hash(x,z,33)*choices.length)];add(model,a,b,yaw);if(model.endsWith('stall'))add('uncle',a+gx*.7,b+gz*.7,yaw)}}
  }
+ for(let i=0;i<world.h;i+=4)for(const x of [world.x0+1,world.x0+world.w-1])if(world.toKerb(x,i+world.z0)>0)add('bamboo_barrier',x,i+world.z0,Math.PI/2)
+ for(let i=0;i<world.w;i+=4)for(const z of [world.z0+1,world.z0+world.h-1])if(world.toKerb(i+world.x0,z)>0)add('bamboo_barrier',i+world.x0,z,0)
  return items
 }

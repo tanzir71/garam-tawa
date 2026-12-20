@@ -1,3 +1,4 @@
+import {DISTRICT} from '../tuning'
 import {T} from '../tuning'
 import {hash,nearest,type World,type Point} from '../world'
 export const rad=Math.PI/180
@@ -9,7 +10,7 @@ export class Body {
  set(x:number,z:number,yaw:number){this.x=x;this.z=z;this.yaw=yaw;this.before()}
 }
 const walkers=['student_boy','office_man','student_girl','office_woman','aunty','uncle','shopper','taxi_driver']
-const motors=['yellow_taxi','small_car','city_bus','yellow_taxi','auto_rickshaw','scooter','minibus','bicycle']
+const motors=['yellow_taxi','small_car','city_bus','yellow_taxi','auto_rickshaw','scooter','minibus','bicycle','hand_rickshaw','hand_cart']
 export class Street {
  cart=new Body(); open=false; time=0;sinceOpen=0;kerb=0;home=T.homeId;target=T.homeId;lock=0;wet=false;flood=false;night=false;big=false;festival=false; tired=false;wheels=false
  vehicles:Body[]=[];people:Body[]=[];seed=0
@@ -17,7 +18,7 @@ export class Street {
  arrive(id:number){const p=this.w.city.pitches[id];this.cart.set(p.x,p.z,p.face*rad+Math.PI/2);this.cart.speed=0;this.open=false;this.reset()}
  reset(){this.people.length=0;this.vehicles.length=0
  for(let i=0;i<T.walkers;i++)this.spawn(true,true)
- this.tram('5')
+ this.tram('5');this.tram('25')
  for(let i=0;i<T.vehicles;i++)this.spawn(false,true)}
  tram(line:string){const track=this.w.city.trams[line];let best=Infinity,at=0
  for(let i=0;i<track.length;i++){const d=Math.hypot(track[i][0]-this.cart.x,track[i][1]-this.cart.z);if(d<best){best=d;at=i}}
@@ -34,10 +35,10 @@ export class Street {
  if(walk?(s> -T.pathMinM||s< -T.pathMaxM&&!(w.kindAt(x,z)===2||w.kindAt(x,z)===4)):(s<T.laneMinM||s>T.laneMaxM)) continue
  const list=walk?this.people:this.vehicles
  if(list.some(a=>a!==b&&Math.hypot(x-a.x,z-a.z)<(walk?1:6+a.length/2)))continue
- const type=Math.floor(hash(i,3)*8)
- b.model=(walk?walkers:motors)[type]
- b.length=walk?.5:[4.48,3.78,9.53,4.48,2.67,1.63,6.73,1.7][type];b.width=walk?.5:b.length>6?2.5:b.length<2?.7:1.8
- b.direction=walk&&hash(i,6)<.5?-1:1;b.lane=s;b.speed=b.cruise=walk?.7+hash(i,7)*.8:b.length<2?5:7+hash(i,5)*2
+ const type=Math.floor(hash(i,3)*(walk?8:10))
+ b.model=walk?(hash(i,5)<.75?DISTRICT[this.district.id].who[type%4]:walkers[type]):motors[type]
+ b.length=walk?.5:[4.48,3.78,9.53,4.48,2.67,1.63,6.73,1.7,2.63,3.83][type];b.width=walk?.5:b.length>6?2.5:b.length<2?.7:1.8
+ b.direction=walk&&hash(i,6)<.5?-1:1;b.lane=s;b.speed=b.cruise=walk?.7+hash(i,7)*.8:type>=8?2:b.length<2?5:7+hash(i,5)*2
  b.set(x,z,w.laneHeading(x,z)+(b.direction<0?Math.PI:0))
  if(!list.includes(b))list.push(b);return
  }}

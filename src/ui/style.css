@@ -29,3 +29,11 @@ button,a,[data-act]{pointer-events:auto;cursor:pointer}
 .titleSide{padding:16px;gap:8px}
 [data-name=Tawa]{bottom:28px!important}}
 
+.choice{font:inherit;align-items:flex-start;padding:4px 8px 6px}
+.choice span{flex-wrap:wrap}
+.card>.row.sp>.t-title{display:flex;align-items:center;gap:4px}
+.city{background:url('/img/chart_4m.png') center / 100% 100%;position:relative;height:min(85vh,720px,60vw);aspect-ratio:890/1870;image-rendering:pixelated}
+.pin{position:absolute;width:10px;height:10px;padding:0;background:var(--teal);border:2px solid var(--ink);transform:translate(-50%,-50%)}
+.pin.selected{background:var(--mustard);width:16px;height:16px;z-index:2}
+@media(max-width:1000px){.chart .card{max-width:62vw}}
+@media(max-width:660px){.city{display:none}.chart .card{max-width:94vw}}

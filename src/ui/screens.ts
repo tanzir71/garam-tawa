@@ -1,3 +1,5 @@
+import {SEASONS,STOCK,BOARD,DISH} from '../tuning'
+import {crowdAt} from '../jobs/generator'
 import {place,keys,mini,panel,put,logo,till,stove,pantry,want,tawa,rule,title,body} from './parts.js'
 import {GAME,money} from './game.js'
 import {bangla} from './pixel.js'
@@ -13,6 +15,37 @@ const main=(key:string,label:string)=>btn(key,label,'mustard')
 const row=(a:string,b:string|number)=>`<div class="row sp g12">${body(a,'mutp')}${title(b)}</div>`
 const card=(name:string,inside:string)=>panel('paper',[10,14],`<h2 class="t-head">${name}</h2>`+rule+inside,'col g8 card')
 const wrap=(s:string)=>`<div class="row g8 wrap">${s}</div>`
+const dishName={roll:'Egg roll',chow:'Chowmein',bhaji:'Pav bhaji'}
+const amount=(v:number)=>money(Math.round(v),'title')
+const clock=(h:number)=>h%24+':00'
+const pick=(key:string,label:string,on:boolean)=>btn(key,label,on?'teal':'paper')
+const adjust=(key:string,v:string,step=1)=>wrap(btn(key+':-'+step,'−','ink')+title(v)+btn(key+':'+step,'+','ink'))
+function planning(g:Game){
+ const s=g.state,r=s?.run as Game['run'],w=g.w.city,district=(id:string)=>w.districts.find(d=>d.id===id)!.name
+ const page=g.page
+ if(page==='setup')return card('New run',title('Choose your spot')+wrap(w.districts.map((d,i)=>pick('home:'+i*4,d.name,i*4===g.newHome)).join(''))+rule+title('First season')+wrap(SEASONS.map(a=>pick('season:'+a,a,g.newSeason===a)).join(''))+wrap(['vendor','vendor_woman'].map((a,i)=>pick('who:'+a,i?'Cotton sari':'Lungi and gamcha',g.who===a)).join(''))+wrap(main('begin','Morning board')+btn('title','Back')))
+ if(page==='chart'){
+ const p=g.at
+ return `<div class="row g8 chart"><div class="city">${w.pitches.map(a=>`<button aria-label="${a.name}" class="pin ${a.id===p.id?'selected':''}" data-act="site:${a.id}" style="left:${100*(a.x+400)/890}%;top:${100*(a.z+790)/1870}%"></button>`).join('')}</div>${card('City chart',wrap(w.districts.map((d,i)=>pick('site:'+4*i,d.name,d.id===p.district)).join(''))+rule+wrap(w.pitches.filter(a=>a.district===p.district).map(a=>pick('site:'+a.id,a.name,a.id===p.id)).join(''))+row(p.name,g.metres+' m from home')+(g.metres?row('Van fare',amount(g.fare)):'')+wrap((s.from==='title'?'':main('choose',s.from==='play'?'Set destination':'Plan here'))+btn('back','Back')))}</div>`}
+ if(page==='board'){
+ const p=g.plan
+ const choices=s.plans.map((a,i)=>i===2?'':`<button data-act="plan:${i}" class="choice p-${i===s.selection?'teal':'line'} col g4">${title(['Calm','Fair','Bold','Your plan'][i]+' · '+district(a.district))}<span class="row g8">${body(w.pitches[a.pitch].name+' · '+a.hours.map(clock).join(' – '))}${body('Est.')}${amount(a.est!.take)}</span></button>`).join('')
+ return card('Where today?',row('Month '+(s.day.month+1)+' · Day '+(s.day.inMonth+1),s.day.season+' · '+s.day.sky)+row('Tin · '+daysLeft(r)+' days left',amount(r.money)+body(' of ')+amount(goal(r)))+choices+wrap(adjust('hours:0',clock(p.hours[0]))+body('to')+adjust('hours:1',clock(p.hours[1])))+row('From home',g.metres+' m')+wrap(main('market','Morning market')+btn('chart','City chart')+btn('title','Save and quit')))}
+ if(page==='market'){
+ const lines=Object.keys(STOCK).map(i=>`<div class="row sp g8">${body(i+' · '+Math.floor(r.stock[i])+' left')}${adjust('stock:'+i,''+s.basket[i],i==='veg'?5:1)}${amount(g.priceOf(i))}</div>`).join('')
+
+ return card('Morning market',row('In the tin',amount(r.money))+lines+wrap(pick('gas','Refill gas',s.refill)+amount(g.gasCost)+body(Math.floor(r.gas)+'% left'))+rule+row('Total before travel',amount(g.total))+wrap((g.total+g.reserve>r.money?main('fit','Fit to budget'):g.metres>700?main('van','Van · '+g.fare):main('push',g.metres?'Push '+g.metres+' m':'Go to your spot'))+(g.metres>0&&g.metres<=700&&g.total+g.fare<=r.money?btn('van','Van · '+g.fare):'')+btn('board','Back')))}
+ if(page==='prices'){
+ const lines=dishes.map((d,i)=>`<div class="row sp g8">${title(dishName[d],s.price===i?'teal':'')}${adjust('price:'+i,''+Math.round(DISH[d].price*BOARD[r.board[d]]))}${btn('rub:'+d,s.off.includes(d)?'Restore':'Rub off')}</div>`).join('')
+ return card('Price board',lines+rule+body('W S to choose · A D to change the price')+main('q','Back to the cart'))}
+ if(page==='low'){const d=s.low
+ return card('Running out',title(portions(r,d)+' left · '+dishName[d])+wrap(main('raise','Mark up')+btn('rub:'+d,'Rub off')+btn('q','Keep price')))}
+ if(page==='late')return card(clock(r.hour)+' · Stay on?',row('People this hour',Math.round(crowdAt(s.day,r.plan.district,r.hour)))+row('Gas left',Math.floor(r.gas)+'%')+row('Legs',Math.floor(r.legs))+wrap(main('e','One more hour')+btn('close','Close up')))
+ if(page==='month'){const m=s.receipt!.month!
+ return card(m.ok?'Month paid':'A short month',row('Goal',amount(m.due))+row('Earned',amount(m.earned))+row(m.ok?'Left over':'Short',amount(m.ok?m.spare:m.short))+row('Marks left',r.marks)+(r.over?main('end','Count the run'):main('next','Next month')))}
+ if(page==='end')return card('Garam Tawa',money(r.earned,'head')+row('Months paid',r.stats.months)+row('Plates sold',r.stats.plates)+row('Perfect plates',r.stats.perfect)+row('Best streak','×'+r.stats.bestStreak)+body('Seed '+r.seed)+main('title','Title screen'))
+ return ''
+}
 export function screen(g:Game){
  const page=g.page,s=g.state
  if(page==='title'){
@@ -20,15 +53,15 @@ export function screen(g:Game){
  return `<div class="titleSide col g20"><div class="must">${bangla(GAME.native,20,innerHeight<500?2:3)}</div>
  <h1>${logo(Math.min(innerHeight<500?5:8,Math.floor((innerWidth-64)/54)))}</h1>
  <div class="col g8">${last?main('resume','Resume · Day '+(last.run.day+1))+btn('new','New run','ink'):main('new','New run')}
- ${btn('past','Past runs','ink')}</div>
+ ${btn('past','Past runs','ink')+btn('chart','City chart','ink')}</div>
  ${!g.saves.persistent||g.failed?body('Storage unavailable. This game cannot save.','red'):''}
  <a class="mut" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">${GAME.credit}</a></div>`}
  if(page==='replace')return card('Start another run?',body('This replaces your current save.')+wrap(main('replace','Start')+btn('title','Back')))
  if(page==='past')return card('Past runs',(g.saves.runs().map((r,i)=>wrap(money(r.score)+body(r.days+' days')+btn('replay:'+i,'Replay this seed','ink'))).join('')||body('Finished runs will appear here.'))+btn('title','Back','ink'))
  if(page==='pause')return card('Paused',row('Day '+(s.run.day+1),'Tin '+s.run.money)+body('1 Roll · 2 Chowmein · 3 Pav bhaji')+body('Space to cook · F for flame · C for cha')+main('continue','Continue')+wrap(btn('close','Count the tin')+btn('title','Save and quit')))
  if(page==='receipt'){const {today:t,profit}=s.receipt!
- return card('Day '+s.run.day+' · Counting the tin',money(profit,'head')+row(t.plates+' plates sold',t.sales)+row('Tips',t.tips)+row('Spent',t.spent)+row('Thrown away',t.waste)+row('Burnt',t.burnt)+row('Left without buying',t.walked)+rule+(s.run.over?main('title','Title screen'):main('next','Next day')))}
- return ''}
+ return card('Day '+s.run.day+' · Counting the tin',money(profit,'head')+row(t.plates+' plates sold',t.sales)+row('Tips',t.tips)+row('Spent',t.spent)+row('Thrown away',t.waste)+row('Burnt',t.burnt)+row('Left without buying',t.walked)+rule+(s.receipt!.month?main('month','Settle the month'):main('next','Next day')))}
+ return planning(g)}
 const ICON={roll:'roll',chow:'chowmein',bhaji:'pav_bhaji'}
 const FACE={roll:['paratha','egg_paratha','egg_paratha'],chow:['wok_noodles','wok_noodles','wok_noodles'],bhaji:['bhaji_pan','bhaji_pan','bhaji_pan','bhaji_pan']}
 export function strip(g:Game){
@@ -42,7 +75,8 @@ export function overlay(g:Game,v:View){
  const time=(r.hour%24)+':'+String(Math.floor(s.clock/DAY.hourS*60)).padStart(2,'0')
  let html=place(d.name,time+' · '+(close?p.name:target.name+' '+Math.round(dist(c,target))+' m'),d.bn)+till({today:r.today.sales+r.today.tips,streak:r.streak.toFixed(2),month:{have:r.money,goal:goal(r),left:daysLeft(r)}})
  let over=''
- html+=`<div class="center row g4 actions" style="top:20px">${btn('escape','Pause','ink')}${close?btn('e',g.open?'E · Pack up':'E · Raise canopy',g.open?'ink':'mustard'):''}</div>`
+ html+=`<div class="center row g4 actions" style="top:20px">${btn('escape','Pause','ink')+(g.open?btn('q','Prices','ink')+btn('c','Cha','ink'):btn('m','Chart','ink'))}${close?btn('e',g.open?'E · Pack up':'E · Raise canopy',g.open?'ink':'mustard'):''}</div>`
+ if(s.ride||s.setup>0||g.open&&!g.ready)html+=put('Travel','ink',[2,6],'top:22%;left:50%;transform:translateX(-50%)',s.ride?title('By van · '+Math.ceil(s.ride.all-s.ride.time)+' s')+(s.ride.time>=5?btn('skip','Skip'):''):s.setup?title((g.open?'Opening ':'Packing ')+Math.ceil(s.setup)+' s'):title('Opening at '+clock(r.plan.hours[0])))
  if(g.open){
  html+=stove({meters:[r.gas/100,r.legs/100],flame:['low','mid','high'].indexOf(g.k.flame)}).replace('data-name="Stove"','data-name="Stove" data-act="f"')
  +pantry([['dough','dough'],['egg','eggs'],['vegetables','veg'],['noodles','noodles'],['pav','pav'],['chicken','chicken']].map(([a,b])=>[a,Math.floor(r.stock[b])]))+strip(g)
@@ -57,3 +91,4 @@ export function overlay(g:Game,v:View){
  if(g.count||g.popTime>0)over+=put('Pop','ink',[2,6],'top:28%;left:50%;transform:translateX(-50%)',title(g.count?Math.ceil(g.count):g.notice,g.notice==='Burnt'?'red':'must'))
  return [html,over]
 }
+

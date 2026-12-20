@@ -35,7 +35,7 @@ async function boot(){
  }
  let last='',lastPage=''
  function update(){
- if(lastPage!==st.page){lastPage=st.page;menu.dataset.page=st.page;menu.innerHTML=screen(st);hud.innerHTML=tags.innerHTML=last=''}
+ if(lastPage!==st.page+st.revision){lastPage=st.page+st.revision;menu.dataset.page=st.page;menu.innerHTML=screen(st);hud.innerHTML=tags.innerHTML=last=''}
  if(st.page!=='play')return
  const [html,over]=overlay(st,view)
  if(last!==html)hud.innerHTML=last=html
@@ -45,9 +45,10 @@ async function boot(){
  let acc=0,due=0
  function loop(ms:number){timer.update(ms);const dt=Math.min(timer.getDelta(),T.maxFrameSeconds);acc+=dt
  while(acc>=T.stepSeconds){step(T.stepSeconds);acc-=T.stepSeconds}
- view.draw(acc/T.stepSeconds,dt)
+ if(st.page==='play'||lastPage!==st.page+st.revision||ms<2400)view.draw(acc/T.stepSeconds,dt)
  if(ms>=due){update();due=ms+65}
  requestAnimationFrame(loop)}
  menu.innerHTML='';requestAnimationFrame(loop)
 }
 boot().catch(e=>{console.error(e);document.querySelector('#load')!.textContent='Could not load the street. Enable WebGL 2 and reload.'})
+

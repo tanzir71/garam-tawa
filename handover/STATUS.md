@@ -16,3 +16,9 @@ Next up is the cooking reference, evening sales and full resume.
 Played the supplied tawa page first. Two dishes can request input almost together and the early hint vanishes quickly. Kept the timing, extended the hint and made Space start the first waiting order on an empty griddle. Ported the mission dependencies together since cooking uses the generator and ledger. The fixed 16–19 shift includes three recipes, orders, tips, gas, stock, pause, receipts, past runs, two autosave slots and a full mid-shift resume. Queue members use the cart sockets. For now eating and approach poses are simple. Build and play check passed.
 
 Next up is the planning board, van and monthly settlement.
+
+## 3 · Plan shifts, buy stock, set prices and settle monthly goals
+
+The morning board offers calm, fair and custom plans at all 60 pitches. Added opening and packing time, morning market, adjustable hours, van travel on a two-metre grid, late shifts, low stock, receipts, months and three marks. The van uses the supplied cycle van model. New runs pick the first pitch of a district as home. The chart can set another destination. Lighting switches by time, with interpolation to follow. Build and a new run through the market to opening passed.
+
+Next up is the ten bold jobs, their crowds and helper.

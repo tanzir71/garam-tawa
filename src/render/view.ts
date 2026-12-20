@@ -94,7 +94,7 @@ export class View {
  this.steam.count=0;const cart=this.cart,ry=c.pyaw+angle(c.yaw-c.pyaw)*t
  cart.position.set(c.px+(c.x-c.px)*t,.06*Math.sin(st.kerb*Math.PI/T.kerbSeconds),c.pz+(c.z-c.pz)*t);cart.rotation.y=ry
  for(const o of cart.children[0].children)if(o instanceof THREE.Mesh)o.visible=o.name==='base'||(st.open?o.name!=='packed'&&o.name!=='tarp'&&(o.name!=='lights'||st.night):o.name==='packed')
- const v=this.vendor;v.position.copy(cart.getObjectByName(st.open?'vendor':'handles')!.position);if(!st.open)v.position.z-=.25;v.position.applyAxisAngle(THREE.Object3D.DEFAULT_UP,ry).add(cart.position);v.rotation.y=ry
+ const v=this.vendor;cart.visible=v.visible=!st.active||!st.state.ride;if(!cart.visible)this.add('cycle_van',c.x,c.z,ry);v.position.copy(cart.getObjectByName(st.open?'vendor':'handles')!.position);if(!st.open)v.position.z-=.25;v.position.applyAxisAngle(THREE.Object3D.DEFAULT_UP,ry).add(cart.position);v.rotation.y=ry
  const swing=Math.sin(st.time*8)
  v.getObjectByName('arm_r')!.rotation.x=st.open?-.75-.2*swing:-1.15;v.getObjectByName('arm_l')!.rotation.x=st.open?-.45:-1.15
  v.getObjectByName('leg_l')!.rotation.x=st.open?0:swing*.13*c.speed;v.getObjectByName('leg_r')!.rotation.x=-v.getObjectByName('leg_l')!.rotation.x
@@ -108,10 +108,11 @@ export class View {
  this.steam.instanceMatrix.needsUpdate=true}}
  else for(let i=0;i<4;i++)this.socket(i%2?'student_boy':'shopper','queue_'+i,Math.PI)}
  for(const im of this.batches.values()){im.visible=im.count>0;if(im.visible)im.instanceMatrix.needsUpdate=true}
- const M=MOOD.day,L=this.sun,x=Math.round(this.x*14)/14,z=Math.round(this.z*14)/14
+ const M=MOOD[st.light],L=this.sun,x=Math.round(this.x*14)/14,z=Math.round(this.z*14)/14
  this.sky.color.set(M.sky);this.sky.groundColor.set(M.ground);this.sky.intensity=M.hemiI;L.color.set(M.sun);L.intensity=M.sunI
  L.position.set(x+M.dir[0]*120,M.dir[1]*120,z+M.dir[2]*120);L.target.position.set(x,0,z)
- U.uTime.value=st.time;U.uFocus.value.set(x,0,z);U.uFog.value.set(this.size*1.5,this.size*2.6);U.uFogC.value.set(M.fog);U.uNight.value=M.night;U.uTint.value.fromArray(M.tint);if(st.night)setLamps(this.lamps)
+ U.uTime.value=st.time;U.uFocus.value.set(x,0,z);U.uFog.value.set(this.size*1.5,this.size*2.6);U.uFogC.value.set(M.fog);U.uNight.value=M.night;U.uTint.value.fromArray(M.tint);setLamps(st.night?this.lamps:[])
  r.render(this.scene,cam)
  }
 }
+
